@@ -1,82 +1,52 @@
+/**
+ * Three-tier DTCG-inspired CSS tokens for WAFIQ — ARCTIC TECHNICAL BRIEFING.
+ * Strictly locked palette: Polar Night (#020304), Snow White (#EEF4F8), Signal Red (#E53935).
+ * No other base or accent colors.
+ */
+
 :root {
-  /* ==========================================================================
-     Tier 1: Global Brand Primitives & Working Environmental Palette
-     ========================================================================== */
-  /* Evolved Working Palette */
-  --primitive-obsidian: #171719;
-  --primitive-signal-red: #EB0E31;
-  --primitive-chalk: #E6E2DA;
-  --primitive-electric-blue: #3155E7;
-  --primitive-concrete: #C4C0B7;
-  --primitive-acid-yellow: #D8C34D;
+  /* Tier 1: Locked Primitives (unified #020304 void across opening, globe, and fallbacks) */
+  --calibration-void: #020304;
+  --polar-night: #020304;
+  --snow-white: #EEF4F8;
+  --signal-red: #E53935;
 
-  /* Legacy Brand Kit Primitives (for backwards-compatible pairing) */
-  --primitive-crimson: #EB0E31;
-  --primitive-crimson-rgb: 235, 14, 49;
-  --primitive-coral: #FDA2AC;
-  --primitive-coral-rgb: 253, 162, 172;
-  --primitive-plum: #171719;
-  --primitive-plum-rgb: 23, 23, 25;
-  --primitive-plum-deep: #101012;
-  --primitive-sand: #E6E2DA;
-  --primitive-sand-rgb: 230, 226, 218;
-  --primitive-sand-light: #F4EFEA;
-  --primitive-yellow: #D8C34D;
-  --primitive-yellow-rgb: 216, 195, 77;
+  /* Derived Neutrals & Alphas (strictly from locked primitives) */
+  --surface-canvas: var(--polar-night);
+  --surface-light: var(--snow-white);
+  --surface-panel: color-mix(in srgb, var(--polar-night) 93%, var(--snow-white));
+  --surface-mask-dark: var(--polar-night);
+  --surface-mask-light: var(--snow-white);
 
-  /* ==========================================================================
-     Tier 2: Semantic Intent Tokens
-     ========================================================================== */
-  --bg-canvas: var(--primitive-plum);
-  --bg-canvas-deep: var(--primitive-plum-deep);
-  --bg-surface: #3E2936;
-  --bg-surface-elevated: #4B3342;
-  --bg-card: rgba(62, 41, 54, 0.7);
+  --ink-primary: var(--snow-white);
+  --ink-secondary: color-mix(in srgb, var(--snow-white) 76%, var(--polar-night));
+  --ink-muted: color-mix(in srgb, var(--snow-white) 52%, var(--polar-night));
+  --ink-faint: color-mix(in srgb, var(--snow-white) 32%, var(--polar-night));
+  --ink-inverse: var(--polar-night);
+  --ink-on-light: var(--polar-night);
+  --ink-on-light-secondary: color-mix(in srgb, var(--polar-night) 76%, var(--snow-white));
+  --ink-on-light-muted: color-mix(in srgb, var(--polar-night) 52%, var(--snow-white));
+  --rule-on-light: rgba(2, 3, 4, 0.22);
+  --rule-on-light-subtle: rgba(2, 3, 4, 0.11);
 
-  --text-main: var(--primitive-sand);
-  --text-bright: var(--primitive-sand-light);
-  --text-muted: #B3A89A;
-  --text-faint: #857A6E;
+  --rule-frame: rgba(238, 244, 248, 0.28);
+  --rule-strong: rgba(238, 244, 248, 0.19);
+  --rule-grid: rgba(238, 244, 248, 0.095);
+  --rule-secondary: rgba(238, 244, 248, 0.145);
+  --rule-ghost: rgba(238, 244, 248, 0.045);
 
-  --accent-signature: var(--primitive-crimson);
-  --accent-signature-hover: #FF2B4D;
-  --accent-companion: var(--primitive-coral);
-  --accent-highlight: var(--primitive-yellow);
+  --accent-signal: var(--signal-red);
+  --accent-signal-soft: rgba(229, 57, 53, 0.16);
+  --accent-signal-line: rgba(229, 57, 53, 0.55);
 
-  --border-subtle: rgba(216, 207, 194, 0.15);
-  --border-medium: rgba(216, 207, 194, 0.3);
-  --border-accent: rgba(235, 14, 49, 0.6);
+  /* Tier 2: Typography */
+  --font-display: 'Barlow Condensed', sans-serif;
+  --font-sans: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
 
-  --focus-ring: #EB0E31;
-  --focus-offset: 3px;
-
-  /* Spatial Geometry & Fluid Rhythm */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 14px;
-  --radius-full: 9999px;
-
-  --measure-optimal: 65ch;
-  --measure-max: 75ch;
-
-  /* Gateway Tone Tokens */
-  --gateway-accent: var(--primitive-coral);
-  --gateway-highlight: var(--primitive-yellow);
-}
-
-/* Light / Print context overrides */
-[data-theme="light"] {
-  --bg-canvas: var(--primitive-sand-light);
-  --bg-canvas-deep: #EBE5DC;
-  --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #F9F7F4;
-  --bg-card: #FFFFFF;
-
-  --text-main: var(--primitive-plum);
-  --text-bright: #1E131A;
-  --text-muted: #5E4A56;
-  --text-faint: #8E7A86;
-
-  --border-subtle: rgba(51, 33, 44, 0.15);
-  --border-medium: rgba(51, 33, 44, 0.3);
+  /* Tier 3: Layout Framing */
+  --frame-pad-x: clamp(16px, 2.5vw, 36px);
+  --frame-pad-y: clamp(14px, 2.4vh, 28px);
+  --focus-ring: var(--snow-white);
+  --focus-ring-accent: var(--signal-red);
 }

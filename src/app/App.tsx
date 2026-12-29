@@ -1,9 +1,50 @@
-import React from 'react';
-import { RouterProvider } from 'react-router-dom';
-import { router } from './router';
+import { Suspense, lazy, useEffect, useState } from 'react'
+import { DESKTOP_EXPERIENCE_QUERY } from '../config/content'
+import { MobilePortfolio } from '../features/mobile/MobilePortfolio'
 
-export const App: React.FC = () => {
-  return <RouterProvider router={router} />;
-};
+// Strictly lazy-loaded only when viewport >= 1024px AND fine pointer with hover is available.
+const DesktopExperience = lazy(() => import('../features/desktop/DesktopExperience'))
 
-export default App;
+function matchesDesktop(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false
+  return window.matchMedia(DESKTOP_EXPERIENCE_QUERY).matches
+}
+
+export function App() {
+  const [isDesktop, setIsDesktop] = useState<boolean>(matchesDesktop)
+  useEffect(() => {
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute('content', isDesktop ? '#020304' : '#EEF4F8')
+  }, [isDesktop])
+
+  useEffect(() => {
+    const mq = window.matchMedia?.(DESKTOP_EXPERIENCE_QUERY)
+    if (!mq) return
+    const update = () => setIsDesktop(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+
+  if (!isDesktop) {
+    return <MobilePortfolio />
+  }
+
+  return (
+    <Suspense
+      fallback={
+        <div
+          style={{
+            minHeight: '100dvh',
+            background: '#020304',
+            color: '#EEF4F8',
+          }}
+          aria-busy="true"
+        />
+      }
+    >
+      <DesktopExperience />
+    </Suspense>
+  )
+}

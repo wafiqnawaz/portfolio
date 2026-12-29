@@ -1,0 +1,146 @@
+.beyond {
+  z-index: 10;
+  background: var(--snow-white);
+  color: var(--polar-night);
+  visibility: hidden;
+  overflow: hidden;
+}
+.ghost {
+  position: absolute;
+  top: 10%;
+  width: 100%;
+  text-align: center;
+  text-transform: uppercase;
+  font: 800 31vw/0.8 var(--font-display);
+  letter-spacing: -0.045em;
+  opacity: 0.105;
+}
+.ghost.photography {
+  font-size: 19vw;
+}
+.strip {
+  position: absolute;
+  inset: 13% 0 27%;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.strip:active {
+  cursor: grabbing;
+}
+.strip figure {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: 0;
+  width: min(42vw, 48vh);
+  height: 90%;
+  pointer-events: none;
+  filter: drop-shadow(0 2vh 1.5vh rgba(2, 3, 4, 0.2));
+}
+.strip figure > div {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.strip img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  filter: saturate(var(--chroma, 0));
+  transform: translateX(var(--offset, 0)) scale(1.14);
+}
+.strip figure > div:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--rule-frame), transparent 5% 96%, var(--rule-strong));
+  backdrop-filter: none;
+}
+.strip .films {
+  height: 56%;
+  transform-origin: center;
+}
+.strip .gaming {
+  height: 65%;
+}
+.strip .bikes {
+  height: 80%;
+}
+.caption {
+  position: absolute;
+  inset: auto 8% 12%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.caption > div {
+  display: flex;
+  gap: 3vw;
+  align-items: center;
+}
+.caption h2 {
+  font: 800 min(7.1vw, 11vh)/1 var(--font-display);
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+}
+.caption p {
+  font-size: clamp(18px, 1.45vw, 22px);
+  max-width: 27vw;
+  margin: 0;
+  line-height: 1.35;
+}
+.caption nav {
+  display: flex;
+  align-items: center;
+  gap: 1.2vw;
+  font: 500 16px var(--font-mono);
+}
+.caption button {
+  font-size: 26px;
+  border: 1px solid var(--rule-on-light);
+  border-radius: 50%;
+  width: 52px;
+  height: 52px;
+}
+.caption button[aria-disabled='true'] {
+  opacity: 0.36;
+  cursor: default;
+}
+.caption button[aria-disabled='false']:hover {
+  background: var(--polar-night);
+  color: var(--snow-white);
+}
+.credit {
+  position: absolute;
+  right: 8%;
+  bottom: 5.7%;
+  font: 14px var(--font-mono);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .caption > div,
+  .ghost {
+    animation: develop 0.34s ease-out;
+  }
+  @keyframes develop {
+    from {
+      translate: 0 12px;
+    }
+  }
+}
+.strip .films > div {
+  inset-inline: var(--wide, 0);
+}
+@media (max-aspect-ratio: 4/3) {
+  .caption h2 {
+    font-size: 6.2vw;
+  }
+  .caption p {
+    max-width: 30vw;
+  }
+  .caption button {
+    width: 44px;
+    height: 44px;
+  }
+}

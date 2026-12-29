@@ -1,0 +1,143 @@
+.records,
+.depth,
+.beyond,
+.channel {
+  position: absolute;
+  inset: 0;
+}
+.records,
+.channel {
+  background: var(--polar-night);
+  color: var(--snow-white);
+  visibility: hidden;
+  z-index: 9;
+}
+.print {
+  position: absolute;
+  top: 47%;
+  left: 55%;
+  width: min(70vw, 115vh);
+  aspect-ratio: 1.6;
+  background: var(--polar-night);
+  overflow: hidden;
+}
+.print img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.print::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 62%, rgba(238, 244, 248, var(--flash)), transparent 78%);
+}
+.print.future {
+  display: grid;
+  place-items: center end;
+  padding-right: 7%;
+  background: radial-gradient(circle at 67% 51%, var(--rule-strong), transparent 46%), var(--polar-night);
+}
+.print.future span {
+  font: 800 min(36vw, 60vh)/1 var(--font-display);
+  width: min(35vw, 57vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  text-align: center;
+  outline: 1px dashed var(--rule-frame);
+  outline-offset: 20px;
+  border: 1px solid var(--rule-frame);
+}
+.depth::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(90deg, var(--polar-night) 12%, rgba(2, 3, 4, 0.88) 34%, transparent 60%);
+  z-index: 2100;
+}
+.work-copy,
+.concept,
+.records nav {
+  position: absolute;
+  z-index: 2200;
+  font: 500 16px var(--font-mono);
+}
+.work-copy {
+  top: 49%;
+  left: 8%;
+  transform: translateY(-50%);
+  opacity: var(--ink);
+}
+.work-copy h2 {
+  font: 800 min(9.4vw, 15vh)/0.91 var(--font-display);
+  letter-spacing: -0.035em;
+  margin: 2vh 0 3vh;
+  max-width: 44vw;
+  text-shadow: 0 2px 18px rgba(2, 3, 4, 0.65);
+}
+.work-copy.remi h2 {
+  max-width: 43vw;
+}
+.work-copy.nayaklabs h2 {
+  font-size: min(8.8vw, 14vh);
+}
+.work-copy p {
+  font: 400 clamp(18px, 1.43vw, 23px)/1.35 var(--font-sans);
+  width: 32vw;
+  margin: 1.6vh 0;
+}
+.work-copy p + p {
+  color: var(--ink-secondary);
+  font-style: italic;
+}
+.work-copy a,
+.m-contact-link,
+.channel a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: inherit;
+  text-underline-offset: 6px;
+}
+.concept {
+  right: 12%;
+  bottom: 18%;
+  padding: 0.3em;
+  background: rgba(2, 3, 4, 0.86);
+  font-size: 14px;
+  opacity: var(--ink);
+}
+.records nav {
+  bottom: 4vh;
+  right: 6%;
+  display: flex;
+  gap: 3vw;
+  opacity: var(--ink);
+}
+.records button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+}
+.records button:before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 1px solid;
+  border-radius: 50%;
+}
+.records button[aria-current]:before {
+  background: var(--signal-red);
+  border: none;
+  outline: 1px solid var(--ink-muted);
+  outline-offset: 5px;
+}
+@media (max-height: 670px) {
+  .work-copy h2 {
+    font-size: 12vh;
+  }
+  .work-copy p {
+    width: 38vw;
+  }
+}
