@@ -40,3 +40,5 @@ scripts/review.mjs
 Thumbs.db
 .vscode/
 .idea/
+
+dist-demo/

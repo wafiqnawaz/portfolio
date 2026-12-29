@@ -1,6 +1,7 @@
 import { plates } from '../../config/art'
 import { useEffect, useRef, useState } from 'react'
-import { ARCHIVE_FILES, CONTACTS, FACTS, INTEREST_ENTRIES, SUBJECT } from '../../config/content'
+import { collections, sampleMode } from '../../config/archive'
+import { FEATURED_WORK as entry, CONTACTS, FACTS, INTEREST_ENTRIES, SUBJECT } from '../../config/content'
 import smallPortrait from '../../assets/portrait-small.webp'
 import '../../styles/mobile.css'
 
@@ -8,8 +9,9 @@ const NAV_ITEMS = [
   { id: 'identity', index: '01', label: 'Identity' },
   { id: 'background', index: '02', label: 'Background' },
   { id: 'work', index: '03', label: 'Work' },
-  { id: 'interests', index: '04', label: 'Interests' },
-  { id: 'contact', index: '05', label: 'Contact' },
+  { id: 'archive', index: '04', label: 'Archive' },
+  { id: 'interests', index: '05', label: 'Interests' },
+  { id: 'contact', index: '06', label: 'Contact' },
 ] as const
 
 /**
@@ -126,57 +128,83 @@ export function MobilePortfolio() {
           <section id="work" className="m-section" aria-labelledby="m-head-work">
             <div className="m-section-head">
               <h2 id="m-head-work" className="m-section-label">
-                WORK &amp; SYSTEMS
+                WORK RECORDS
               </h2>
               <span className="m-section-index">03</span>
             </div>
 
             <div className="m-work-list">
-              {ARCHIVE_FILES.map((entry) => (
-                <details
-                  key={entry.id}
-                  className={`m-work-item ${entry.isPlaceholder ? 'is-placeholder' : ''}`}
-                >
-                  <summary className="m-work-summary">
-                    <span className="m-work-index">{entry.index}</span>
-                    <span className="m-work-title-wrap">
-                      <span className="m-work-title">{entry.title}</span>
-                      <span className="m-work-status">
-                        {entry.type} · {entry.status}
-                      </span>
+              <details className="m-work-item">
+                <summary className="m-work-summary">
+                  <span className="m-work-index">01</span>
+                  <span className="m-work-title-wrap">
+                    <span className="m-work-title">{entry.title}</span>
+                    <span className="m-work-status">
+                      {entry.type} · {entry.status}
                     </span>
-                    <span className="m-work-toggle" aria-hidden="true">
-                      +
-                    </span>
-                  </summary>
-
-                  <div className="m-work-body">
-                    <p className="m-work-summary-text">{entry.overview}</p>
-                    {entry.question && <p className="m-work-detail-text">{entry.question}</p>}
-                    {entry.link && (
-                      <a
-                        className="m-work-link"
-                        href={entry.link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {entry.link.label} ↗
-                      </a>
-                    )}
-                  </div>
-                </details>
-              ))}
+                  </span>
+                  <span className="m-work-toggle" aria-hidden="true">
+                    +
+                  </span>
+                </summary>
+                <div className="m-work-body">
+                  <p className="m-work-summary-text">{entry.overview}</p>
+                  {entry.question && <p className="m-work-detail-text">{entry.question}</p>}
+                  {entry.link && (
+                    <a
+                      className="m-work-link"
+                      href={entry.link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {entry.link.label} ↗
+                    </a>
+                  )}
+                </div>
+              </details>
             </div>
           </section>
 
-          {/* 04 & 05 — Two-column on tablet landscape */}
+          <section id="archive" className="m-section" aria-labelledby="m-head-archive">
+            <div className="m-section-head">
+              <h2 id="m-head-archive" className="m-section-label">THE ARCHIVE</h2>
+              <span className="m-section-index">04</span>
+            </div>
+            <p className="m-archive-title">DON’T TAKE MY<br />WORD FOR IT.</p>
+            {sampleMode && <p className="m-sample">Sample mode · Demonstration only</p>}
+            {collections.map((group, i) => (
+              <details key={group.id} className="m-work-item">
+                <summary className="m-work-summary">
+                  <span className="m-work-index">0{i + 1}</span>
+                  <span className="m-work-title-wrap">
+                    <span className="m-work-title">{group.name.toUpperCase()}</span>
+                    <span className="m-work-status">{group.files.length} {group.files.length === 1 ? 'file' : 'files'}</span>
+                  </span>
+                  <span aria-hidden="true" className="m-work-toggle">+</span>
+                </summary>
+                {!group.files.length && <p>No public records yet.</p>}
+                {group.files.map(file => (
+                  <article key={file.id} className="m-file">
+                    <h3>{file.title}</h3>
+                    <p>{file.description}</p>
+                    {file.link && <a href={file.link.url} target="_blank" rel="noopener noreferrer">{file.link.label} ↗</a>}
+                    <a href={file.originalSrc} aria-label={'Open ' + (file.isSample ? 'sample ' : '') + file.title} target="_blank" rel="noopener noreferrer">
+                      {file.isSample ? 'Sample · ' : ''}{file.kind === 'pdf' ? 'Open PDF' : file.kind === 'note' ? 'View concept art' : 'Open original'} ↗
+                    </a>
+                  </article>
+                ))}
+              </details>
+            ))}
+          </section>
+
+          {/* 05 & 06 — Two-column on tablet landscape */}
           <div className="m-two-col">
             <section id="interests" className="m-section" aria-labelledby="m-head-interests">
               <div className="m-section-head">
                 <h2 id="m-head-interests" className="m-section-label">
                   INTERESTS
                 </h2>
-                <span className="m-section-index">04</span>
+                <span className="m-section-index">05</span>
               </div>
 
               <span className="m-caption">AI illustrations</span>
@@ -198,7 +226,7 @@ export function MobilePortfolio() {
                 <h2 id="m-head-contact" className="m-section-label">
                   CONTACT
                 </h2>
-                <span className="m-section-index">05</span>
+                <span className="m-section-index">06</span>
               </div>
 
               <div className="m-contacts">

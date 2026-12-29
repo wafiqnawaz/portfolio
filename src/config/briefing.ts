@@ -87,20 +87,11 @@ export const SUBJECT_SCROLL_CONFIG = {
 export const RECORDS_SCROLL_CONFIG = {
   /** Desktop scroll distance reserved for Milestone 03 Work Records (vh). */
   scrollSegmentVh: 360,
-  /** Starting perspective for the depth carousel rail (px). */
-  perspectivePx: 1450,
-  /** Depth separation between receding records along Z axis (px, 200–260). */
-  depthStepPx: 240,
-  /** Lateral separation between receding records along X axis (px, 100–160). */
-  lateralStepPx: 155,
-  /** Receding card Y-axis rotation angle (deg, 18–22). */
-  recedingRotateYDeg: -18,
-  /** Focused record Y-axis rotation (strictly flat). */
-  focusedRotateYDeg: 0,
-  /** Max subtle blur on far receding records (px, 0–2, never on active text). */
-  maxRecedingBlurPx: 1.5,
-  /** Normalized hold centers inside local m03 [0..1] for each of the 4 records. */
-  recordHoldCenters: [0.19, 0.45, 0.7, 0.94] as const,
+  // Keep ReMi's original 68.4vh approach. The remaining travel includes the archive.
+  workHold: 0.19,
+  archiveStart: 0.36,
+  archiveReady: 0.56,
+  archiveHold: 0.74,
 } as const
 
 export const BEYOND_SCROLL_CONFIG = {

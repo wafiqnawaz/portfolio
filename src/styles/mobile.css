@@ -290,11 +290,6 @@
   color: #020304;
 }
 
-.m-work-item.is-placeholder .m-work-title {
-  color: #020304;
-  font-size: 32px;
-}
-
 .m-work-status {
   font-family: var(--font-mono);
   font-size: 14px;
@@ -606,3 +601,26 @@
     width: 36%;
   }
 }
+
+.m-archive-title {
+  margin: 20px 0;
+  font: 800 min(14vw, 88px)/.88 var(--font-display);
+}
+.m-sample {
+  font: 500 14px var(--font-mono);
+  text-transform: uppercase;
+}
+.m-file {
+  border-top: 1px solid var(--rule-on-light-subtle);
+  padding: 16px 0;
+  font: 400 17px/1.4 var(--font-sans);
+}
+.m-file h3, .m-file p { margin: 0 0 6px; }
+.m-file a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-underline-offset: 4px;
+}
+#archive .m-work-title { font-size: clamp(19px, 6.6vw, 28px); }

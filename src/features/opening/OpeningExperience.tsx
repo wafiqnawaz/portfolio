@@ -17,6 +17,7 @@ import {
   SUBJECT_SCROLL_CONFIG,
   TIMELINE_CONFIG,
 } from '../../config/briefing'
+import { ArchiveStage, type ArchiveHandle } from '../archive/ArchiveStage'
 import { WorkRecordsStage, type WorkRecordsHandle } from '../archive/WorkRecordsStage'
 import { BeyondTerminalStage, type BeyondTerminalHandle } from '../beyond/BeyondTerminalStage'
 import { GlobeStage } from '../globe/GlobeStage'
@@ -54,6 +55,7 @@ export function OpeningExperience() {
   const signalRef = useRef<ReturnType<typeof createSignal> | null>(null)
   const seedRef = useRef<HTMLDivElement>(null)
   const subjectRef = useRef<SubjectBriefingHandle>(null)
+  const archiveRef = useRef<ArchiveHandle>(null)
   const recordsRef = useRef<WorkRecordsHandle>(null)
   const beyondRef = useRef<BeyondTerminalHandle>(null)
   const introTlRef = useRef<gsap.core.Timeline | null>(null)
@@ -213,10 +215,14 @@ export function OpeningExperience() {
       })
 
     // Invert outer frame & HUD smoothly:
-    // Dark (M01) -> Light (M02) -> Dark (M03) -> Light (M04 Beyond the Terminal)
+    // Dark (M01) -> Light (M02) -> Dark (ReMi) -> Light (Archive and Interests)
     const invToLight = easeInOut(seg(p, 0.455, 0.52))
-    const invM04Light = instant ? Number(m04 >= 0.1) : easeInOut(seg(m04, 0.12, 0.19))
-    const uiInv = clamp01(invToLight * (1 - contracting) + invM04Light * (1 - close))
+    const { archiveStart, archiveReady } = RECORDS_SCROLL_CONFIG
+    const arrival = seg(m03, archiveStart, archiveReady)
+    const archive = instant ? Number(arrival >= 0.5) : arrival
+    handoffRef.current.archiveProgress = archive
+    const archiveLight = smooth(seg(archive, 0.36, 0.44))
+    const uiInv = clamp01(invToLight * (1 - contracting) + archiveLight * (1 - close))
     const fgColor = mixHex(LIGHT_RGB, DARK_RGB, uiInv)
     stage.style.setProperty('--hud-fg', fgColor)
     stage.style.setProperty(
@@ -232,17 +238,19 @@ export function OpeningExperience() {
       `rgba(${Math.round(mix(2, 238, uiInv))}, ${Math.round(mix(3, 244, uiInv))}, ${Math.round(mix(4, 248, uiInv))}, ${mix(0.88, 0.9, uiInv).toFixed(2)})`,
     )
 
-    // Consistent aligned chapter numbering: 00 -> 01 -> 02 -> 03
+    // The archive shares the former record travel with ReMi.
     const nextChapter: ActiveChapter =
       close > 0.45
-        ? '04 / OPEN CHANNEL'
+        ? '05 / OPEN CHANNEL'
         : m04 >= 0.1
-          ? '03 / BEYOND THE TERMINAL'
-          : work >= 0.115
-            ? '02 / WORK RECORDS'
-            : p >= 0.515
-              ? '01 / SUBJECT IDENTIFIED'
-              : '00 / LOOK CLOSER'
+          ? '04 / BEYOND THE TERMINAL'
+          : archive >= 0.4
+            ? '03 / THE ARCHIVE'
+            : work >= 0.115
+              ? '02 / WORK RECORDS'
+              : p >= 0.515
+                ? '01 / SUBJECT IDENTIFIED'
+                : '00 / LOOK CLOSER'
     if (handoffRef.current.chapter !== nextChapter) {
       handoffRef.current.chapter = nextChapter
       if (isMountedRef.current) setChapter(nextChapter)
@@ -265,8 +273,9 @@ export function OpeningExperience() {
       globeParallaxRef.current.style.transform = ''
     }
 
-    const exit = instant ? Number(m04 >= 0.1) : easeInOut(seg(m04, 0, 0.1))
-    handoffRef.current.activeRecordIndex = recordsRef.current?.applyProgress(m03, exit, focus) ?? 0
+    const exit = instant ? Number(m04 >= 0.1) : smooth(seg(m04, 0, 0.15))
+    recordsRef.current?.applyProgress(m03, smooth(seg(archive, 0, 0.54)), focus)
+    archiveRef.current?.applyProgress(archive, exit, m04)
     beyondRef.current?.applyProgress(m04, close)
   }, [])
 
@@ -428,10 +437,6 @@ export function OpeningExperience() {
     requestAnimationFrame(() => exploreBtnRef.current?.focus({ preventScroll: true }))
   }, [])
 
-  const handleSelectRecord = useCallback((index: number) => {
-    handoffRef.current.scrollToRecord(index)
-  }, [])
-
   const handleGlobeParallax = useCallback((dx: number, dy: number) => {
     if (!globeParallaxRef.current) return
     globeParallaxRef.current.style.transform =
@@ -509,13 +514,8 @@ export function OpeningExperience() {
           />
         </div>
 
-        {/* Milestone 03 — Work Records Depth Carousel */}
-
-        <WorkRecordsStage
-          ref={recordsRef}
-          onSelectRecord={handleSelectRecord}
-          reducedMotion={reducedMotion}
-        />
+        <WorkRecordsStage ref={recordsRef} reducedMotion={reducedMotion} />
+        <ArchiveStage ref={archiveRef} reducedMotion={reducedMotion} />
 
         {/* Milestone 04 — Beyond the Terminal, finite Liquid Drag */}
         <BeyondTerminalStage ref={beyondRef} reducedMotion={reducedMotion} />
@@ -578,7 +578,8 @@ export function OpeningExperience() {
 const chapters = [
   ['Home', 0],
   ['About', M02_VH],
-  ['Work', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.recordHoldCenters[0]],
+  ['Work', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.workHold],
+  ['Archive', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.archiveHold],
   ['Interests', M02_VH + M03_VH + M04_VH * 0.55],
   ['Contact', TOTAL_SCROLL_VH],
 ] as const
@@ -624,7 +625,7 @@ function Hud({
           </button>
         ) : (
           <div className="nav-controls">
-            {chapter !== '04 / OPEN CHANNEL' && (
+            {chapter !== '05 / OPEN CHANNEL' && (
               <button className="ctrl-replay" onClick={replay}>
                 ↺ REPLAY
               </button>

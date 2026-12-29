@@ -15,6 +15,7 @@
 .print {
   position: absolute;
   top: 47%;
+  transform: translate(-50%, -50%);
   left: 55%;
   width: min(70vw, 115vh);
   aspect-ratio: 1.6;
@@ -26,28 +27,6 @@
   height: 100%;
   object-fit: cover;
 }
-.print::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 62%, rgba(238, 244, 248, var(--flash)), transparent 78%);
-}
-.print.future {
-  display: grid;
-  place-items: center end;
-  padding-right: 7%;
-  background: radial-gradient(circle at 67% 51%, var(--rule-strong), transparent 46%), var(--polar-night);
-}
-.print.future span {
-  font: 800 min(36vw, 60vh)/1 var(--font-display);
-  width: min(35vw, 57vh);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  text-align: center;
-  outline: 1px dashed var(--rule-frame);
-  outline-offset: 20px;
-  border: 1px solid var(--rule-frame);
-}
 .depth::after {
   position: absolute;
   inset: 0;
@@ -56,8 +35,7 @@
   z-index: 2100;
 }
 .work-copy,
-.concept,
-.records nav {
+.concept {
   position: absolute;
   z-index: 2200;
   font: 500 16px var(--font-mono);
@@ -77,9 +55,6 @@
 }
 .work-copy.remi h2 {
   max-width: 43vw;
-}
-.work-copy.nayaklabs h2 {
-  font-size: min(8.8vw, 14vh);
 }
 .work-copy p {
   font: 400 clamp(18px, 1.43vw, 23px)/1.35 var(--font-sans);
@@ -106,32 +81,6 @@
   background: rgba(2, 3, 4, 0.86);
   font-size: 14px;
   opacity: var(--ink);
-}
-.records nav {
-  bottom: 4vh;
-  right: 6%;
-  display: flex;
-  gap: 3vw;
-  opacity: var(--ink);
-}
-.records button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 46px;
-}
-.records button:before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border: 1px solid;
-  border-radius: 50%;
-}
-.records button[aria-current]:before {
-  background: var(--signal-red);
-  border: none;
-  outline: 1px solid var(--ink-muted);
-  outline-offset: 5px;
 }
 @media (max-height: 670px) {
   .work-copy h2 {

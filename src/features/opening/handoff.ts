@@ -8,8 +8,9 @@ export type ActiveChapter =
   | '00 / LOOK CLOSER'
   | '01 / SUBJECT IDENTIFIED'
   | '02 / WORK RECORDS'
-  | '03 / BEYOND THE TERMINAL'
-  | '04 / OPEN CHANNEL'
+  | '03 / THE ARCHIVE'
+  | '04 / BEYOND THE TERMINAL'
+  | '05 / OPEN CHANNEL'
 
 export interface OpeningHandoffState {
   readonly milestone: '05'
@@ -20,7 +21,7 @@ export interface OpeningHandoffState {
   m03Progress: number
   m04Progress: number
   m05Progress: number
-  activeRecordIndex: number
+  archiveProgress: number
   skipped: boolean
   reducedMotion: boolean
   rendererMode: 'webgl' | 'canvas-fallback'
@@ -65,7 +66,7 @@ export function createOpeningHandoff(): OpeningHandoffState {
     m03Progress: 0,
     m04Progress: 0,
     m05Progress: 0,
-    activeRecordIndex: 0,
+    archiveProgress: 0,
     skipped: false,
     reducedMotion: false,
     rendererMode: 'webgl',
@@ -87,12 +88,10 @@ export function createOpeningHandoff(): OpeningHandoffState {
       const target = (SUBJECT_SCROLL_CONFIG.scrollSegmentVh / 100) * window.innerHeight
       handoff.jump(Math.max(0, Math.round(target)))
     },
-    scrollToRecord(index: number) {
-      const clamped = Math.max(0, Math.min(RECORDS_SCROLL_CONFIG.recordHoldCenters.length - 1, index))
-      const localP = RECORDS_SCROLL_CONFIG.recordHoldCenters[clamped]
+    scrollToRecord() {
       const m02Px = (SUBJECT_SCROLL_CONFIG.scrollSegmentVh / 100) * window.innerHeight
       const m03Px = (RECORDS_SCROLL_CONFIG.scrollSegmentVh / 100) * window.innerHeight
-      const target = m02Px + localP * m03Px
+      const target = m02Px + RECORDS_SCROLL_CONFIG.workHold * m03Px
       handoff.jump(Math.max(0, Math.min(Math.round(getTravelPx()), Math.round(target))))
     },
   }

@@ -12,24 +12,6 @@ export interface FactEntry {
   readonly detail?: string
 }
 
-export interface ArchiveFileEntry {
-  readonly id: 'remi' | 'linux-systems' | 'nayaklabs' | 'future'
-  readonly index: string
-  readonly code: string
-  readonly title: string
-  readonly shortTab: string
-  readonly type: string
-  readonly status: string
-  readonly overview: string
-  readonly question?: string
-  readonly placeholderLabel: string
-  readonly isPlaceholder?: boolean
-  readonly link?: {
-    readonly label: string
-    readonly url: string
-  }
-}
-
 export interface ContactEntry {
   readonly id: string
   readonly label: string
@@ -71,67 +53,18 @@ export const FACTS: readonly FactEntry[] = [
   },
 ] as const
 
-export const ARCHIVE_FILES: readonly ArchiveFileEntry[] = [
-  {
-    id: 'remi',
-    index: '01',
-    code: 'FILE 01',
-    title: 'REMI / RETAILMIND',
-    shortTab: '01 · REMI',
-    type: 'PROJECT',
-    status: 'EXPERIMENT',
-    overview:
-      'RetailMind explores demand forecasting, product clustering and a conversational assistant for retailers using AI.',
-    question: 'How can smaller retailers make better decisions with their own data?',
-    placeholderLabel: 'RETAILMIND // APPLICATION SCREENSHOT PENDING',
-    link: {
-      label: 'GITHUB REPOSITORY',
-      url: 'https://github.com/wafiqnawaz/retailmind',
-    },
+export const FEATURED_WORK = {
+  title: 'REMI / RETAILMIND',
+  type: 'PROJECT',
+  status: 'EXPERIMENT',
+  overview:
+    'RetailMind explores demand forecasting, product clustering and a conversational assistant for retailers using AI.',
+  question: 'How can smaller retailers make better decisions with their own data?',
+  link: {
+    label: 'GITHUB REPOSITORY',
+    url: 'https://github.com/wafiqnawaz/retailmind',
   },
-  {
-    id: 'linux-systems',
-    index: '02',
-    code: 'FILE 02',
-    title: 'LINUX SYSTEMS',
-    shortTab: '02 · LINUX',
-    type: 'ONGOING EXPLORATION',
-    status: 'ONGOING',
-    overview:
-      'Experimenting with CachyOS, Hyprland, Linux workflows, desktop customization and system performance.',
-    question: 'What makes a system feel like your own?',
-    placeholderLabel: 'CACHYOS + HYPRLAND // DESKTOP CAPTURE PENDING',
-  },
-  {
-    id: 'nayaklabs',
-    index: '03',
-    code: 'FILE 03',
-    title: 'NAYAKLABS',
-    shortTab: '03 · NAYAKLABS',
-    type: 'PROFESSIONAL EXPERIENCE',
-    status: 'ACTIVE',
-    overview:
-      'Full-stack intern, contributing to frontend development across most of the startup’s products.',
-    question: 'How do you make a complex product feel intuitive?',
-    placeholderLabel: 'APPROVED SCREENSHOT PENDING // NDA',
-    link: {
-      label: 'NAYAKLABS.XYZ',
-      url: 'https://nayaklabs.xyz/',
-    },
-  },
-  {
-    id: 'future',
-    index: '04',
-    code: 'FILE 04',
-    title: 'FUTURE WORK',
-    shortTab: '04 · FUTURE',
-    type: 'FUTURE WORK',
-    status: 'EVIDENCE PENDING',
-    overview: 'Still an open question.',
-    placeholderLabel: 'EVIDENCE PENDING',
-    isPlaceholder: true,
-  },
-] as const
+} as const
 
 export interface InterestEntry {
   readonly id: 'fashion' | 'bikes' | 'films' | 'gaming' | 'photography' | 'design'

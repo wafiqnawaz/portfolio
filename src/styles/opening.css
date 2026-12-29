@@ -682,7 +682,8 @@ html {
   text-shadow: 0 0 5px var(--polar-night);
 }
 [data-active-chapter='01 / SUBJECT IDENTIFIED'] .nav-controls,
-[data-active-chapter='03 / BEYOND THE TERMINAL'] .nav-controls {
+[data-active-chapter='03 / THE ARCHIVE'] .nav-controls,
+[data-active-chapter='04 / BEYOND THE TERMINAL'] .nav-controls {
   text-shadow: none;
 }
 .nav-controls button {
