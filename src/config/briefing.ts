@@ -21,14 +21,15 @@ export const CAMERA_CONFIG = {
   /** Maximum WebGL device pixel ratio per performance spec. */
   maxDpr: 1.5,
   /** Starting orientation at reveal (Western Pacific / Maritime SE Asia). */
-  initialLonDeg: 130,
+  initialLonDeg: 105,
   initialLatDeg: 10,
   /** Final resting orientation centered on India. */
   finalLonDeg: 79,
   finalLatDeg: 22,
   /** Apparent globe diameter as a fraction of viewport height. */
-  revealDiameterFraction: 0.45,
-  finalDiameterFraction: 0.79,
+  revealDiameterFraction: 0.57,
+  finalDiameterFraction: 0.93,
+  heroOffset: 0.176,
   /** Horizontal safety clamp on portrait/narrow viewports (fraction of width). */
   maxWidthFractionDesktop: 0.64,
   maxWidthFractionMobile: 0.9,
@@ -41,21 +42,10 @@ export const CAMERA_CONFIG = {
 } as const
 
 export const TIMELINE_CONFIG = {
-  /** 0.00–0.65s: Frame corners, irregular ticks, and central registration construct. */
-  frameInEnd: 0.65,
-  /** 0.65–1.95s: One slow Signal Red horizontal scan line traverses vertically. */
-  scanStart: 0.65,
-  scanEnd: 1.95,
-  /** 1.95–2.45s: Registration settles; CALIBRATION COMPLETE beat. */
-  settleStart: 1.95,
-  settleEnd: 2.45,
-  /** 2.45–3.25s: Frame & registration ring expand into globe housing; Earth appears. */
-  morphStart: 2.45,
-  morphEnd: 3.25,
-  /** 3.25–5.00s: Earth rotates and camera steadily approaches India. */
-  approachStart: 3.25,
-  approachEnd: 5.0,
-  totalDuration: 5.0,
+  morph: 1.3,
+  sphere: 1.9,
+  poster: 2.7,
+  ready: 3.2,
 } as const
 
 export const GLOBE_VISUAL_CONFIG = {
@@ -66,7 +56,7 @@ export const GLOBE_VISUAL_CONFIG = {
   outerRingScale: 1.055,
   innerOccluderRadius: 0.994,
   /** CSS pixel point-sprite sizes (anti-aliased visual dot diameter ~1.4–2.0px). */
-  desktopDotSizePx: 2.45,
+  desktopDotSizePx: 2.95,
   mobileDotSizePx: 2.2,
   coastSizeBoostPx: 0.65,
 } as const
@@ -84,8 +74,8 @@ export const SUBJECT_SCROLL_CONFIG = {
   /** Desktop scroll distance for Milestone 02 transition (vh). */
   scrollSegmentVh: 120,
   scrubSeconds: 0.22,
-  /** Moderate camera zoom toward India (79% -> 86% viewport height). */
-  tightDiameterFraction: 0.86,
+  /** Moderate camera zoom toward India (93% -> 97% viewport height). */
+  tightDiameterFraction: 0.97,
   /** Quiet background globe reframe on final Subject Briefing (reduced density behind bio). */
   settledDiameterFraction: 0.78,
   settledOffsetXFraction: 0.21,

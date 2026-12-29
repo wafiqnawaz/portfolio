@@ -41,7 +41,19 @@ export function App() {
             color: '#EEF4F8',
           }}
           aria-busy="true"
-        />
+        >
+          <span
+            style={{
+              position: 'absolute',
+              left: '5%',
+              top: '4vh',
+              font: '800 34px/44px var(--font-display)',
+              letterSpacing: '-.025em',
+            }}
+          >
+            WAFIQ
+          </span>
+        </div>
       }
     >
       <DesktopExperience />

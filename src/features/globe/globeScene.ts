@@ -1,3 +1,4 @@
+import { makeLiquid, surfaceGLSL } from './liquidMaterial'
 import * as THREE from 'three'
 import { CAMERA_CONFIG, GLOBE_VISUAL_CONFIG, INDIA_HANDOFF_COORDS, PALETTE } from '../../config/briefing'
 import { getEarthPoints } from './earthData.generated'
@@ -20,6 +21,8 @@ export interface ApertureRect {
 }
 
 export interface GlobeState {
+  liquid?: { time: number; amplitude: number; visibility: number }
+
   lonDeg: number
   latDeg: number
   diameterFraction: number
@@ -38,9 +41,7 @@ export interface GlobeState {
 
 export interface GlobeController {
   readonly mode: 'webgl' | 'canvas-fallback'
-  setState: (
-    partial: Partial<Omit<GlobeState, 'radiusPx' | 'indiaScreen'>>,
-  ) => void
+  setState: (partial: Partial<Omit<GlobeState, 'radiusPx' | 'indiaScreen'>>) => void
   getState: () => Readonly<GlobeState>
   setDriftEnabled: (enabled: boolean) => void
   setFrameSync: (fn: (state: Readonly<GlobeState>) => void) => void
@@ -50,7 +51,9 @@ export interface GlobeController {
 }
 
 const VERTEX_SHADER = /* glsl */ `
+  ${surfaceGLSL}
   attribute float aCoast;
+  varying float vOrder;
   uniform float uPixelRatio;
   uniform float uBaseSize;
   uniform float uCoastBoost;
@@ -59,8 +62,11 @@ const VERTEX_SHADER = /* glsl */ `
   varying float vCoast;
 
   void main() {
-    vec4 worldPos = modelMatrix * vec4(position, 1.0);
-    vec3 worldNormal = normalize(mat3(modelMatrix) * position);
+    vec3 norm;
+    vec3 p=surface(position,norm);
+    vec4 worldPos = modelMatrix * vec4(p, 1.0);
+    vec3 worldNormal = normalize(mat3(modelMatrix) * norm);
+    vOrder = .48 + .29*worldPos.x - .25*worldPos.y + .06*sin(12.*position.y+position.z*9.);
     vec3 viewDir = normalize(cameraPosition - worldPos.xyz);
 
     vFacing = dot(worldNormal, viewDir);
@@ -78,6 +84,7 @@ const VERTEX_SHADER = /* glsl */ `
 `
 
 const FRAGMENT_SHADER = /* glsl */ `
+  varying float vOrder;
   uniform vec3 uColorLight;
   uniform vec3 uColorDark;
   uniform vec4 uAperture; // physical GL pixels: minX, minY (bottom-up), maxX, maxY
@@ -100,7 +107,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     float brightness = mix(depthInterior, depthCoast, vCoast);
 
     float horizonFade = smoothstep(0.015, 0.14, vFacing);
-    float alpha = disc * brightness * horizonFade * uReveal * uOpacity;
+    float develop = smoothstep(vOrder-.14,vOrder+.14,uReveal*1.36-.18);
+    float alpha = disc * brightness * horizonFade * develop * uOpacity;
     if (alpha < 0.015) discard;
 
     // Pixel-exact color inversion strictly inside the expanding white geometric aperture
@@ -142,16 +150,6 @@ const LINE_FRAGMENT_SHADER = /* glsl */ `
   }
 `
 
-export function supportsWebGL(): boolean {
-  if (typeof document === 'undefined') return false
-  try {
-    const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'))
-  } catch {
-    return false
-  }
-}
-
 export function createWebGLGlobe(
   container: HTMLElement,
   options: {
@@ -164,12 +162,27 @@ export function createWebGLGlobe(
   let compact = width < 768
   let dpr = Math.min(window.devicePixelRatio || 1, CAMERA_CONFIG.maxDpr)
 
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: true,
+    stencil: false,
+    powerPreference: 'high-performance',
+  })
+  if (!context) throw new Error('WebGL2 unavailable')
   const renderer = new THREE.WebGLRenderer({
+    canvas,
+    context,
     antialias: true,
     alpha: true,
     powerPreference: 'high-performance',
     stencil: false,
   })
+  renderer.debug.onShaderError = () => {
+    queueMicrotask(() => {
+      if (!disposed) options.onContextLost?.()
+    })
+  }
   renderer.setPixelRatio(dpr)
   renderer.setSize(width, height)
   renderer.setClearColor(0x000000, 0)
@@ -177,7 +190,6 @@ export function createWebGLGlobe(
   renderer.domElement.style.width = '100%'
   renderer.domElement.style.height = '100%'
   renderer.domElement.setAttribute('aria-hidden', 'true')
-  container.appendChild(renderer.domElement)
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(
@@ -191,14 +203,37 @@ export function createWebGLGlobe(
   globeGroup.rotation.order = 'XYZ'
   scene.add(globeGroup)
 
+  const glass = makeLiquid()
+  globeGroup.add(glass.mesh)
+  const target = new THREE.Vector2()
+  const pointer = glass.shared.uPointer.value
+  let previousFrame = 0
+  function point(e: PointerEvent) {
+    if (e.pointerType === 'touch' || (!state.driftEnabled && !glass.mesh.visible)) return
+    target
+      .set((2 * e.clientX) / window.innerWidth - 1, 1 - (2 * e.clientY) / window.innerHeight)
+      .clampScalar(-1, 1)
+  }
+  function center() {
+    target.set(0, 0)
+  }
+  window.addEventListener('pointermove', point, { passive: true })
+  document.documentElement.addEventListener('pointerleave', center)
+
   const colorLight = new THREE.Color(PALETTE.snowWhite)
   const colorDark = new THREE.Color(PALETTE.polarNight) // #020304
 
   // 1. Depth-only inner occluder sphere: occludes far-side dots & graticules cleanly
   //    while staying transparent to BOTH #020304 void AND expanding #EEF4F8 aperture.
   const occluderGeo = new THREE.SphereGeometry(GLOBE_VISUAL_CONFIG.innerOccluderRadius, 64, 48)
-  const occluderMat = new THREE.MeshBasicMaterial({
-    color: colorDark,
+  const occluderMat = new THREE.ShaderMaterial({
+    uniforms: glass.shared,
+    vertexShader: `${surfaceGLSL}
+      void main(){
+        vec3 norm;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(surface(position,norm),1.);
+      }`,
+    fragmentShader: 'void main(){gl_FragColor=vec4(0.);}',
     colorWrite: false,
     depthWrite: true,
     depthTest: true,
@@ -266,6 +301,7 @@ export function createWebGLGlobe(
       uColorDark: { value: colorDark },
       uAperture: { value: new THREE.Vector4(0, 0, 0, 0) },
       uApertureActive: { value: 0 },
+      ...glass.shared,
       uPixelRatio: { value: dpr },
       uBaseSize: {
         value: compact ? GLOBE_VISUAL_CONFIG.mobileDotSizePx : GLOBE_VISUAL_CONFIG.desktopDotSizePx,
@@ -297,15 +333,17 @@ export function createWebGLGlobe(
   let disposed = false
   let hidden = typeof document !== 'undefined' ? document.visibilityState === 'hidden' : false
   let driftAnchorTime = 0
+  let idleLon = 0,
+    idleLat = 0
   let dirty = true
 
   function syncApertureUniforms() {
     const { left, top, right, bottom, active } = state.aperture
     // Convert CSS top-down rect into physical bottom-up gl_FragCoord coordinates
-    const minX = left * renderer.domElement.width / width
-    const maxX = right * renderer.domElement.width / width
-    const minY = (height - bottom) * renderer.domElement.height / height
-    const maxY = (height - top) * renderer.domElement.height / height
+    const minX = (left * renderer.domElement.width) / width
+    const maxX = (right * renderer.domElement.width) / width
+    const minY = ((height - bottom) * renderer.domElement.height) / height
+    const maxY = ((height - top) * renderer.domElement.height) / height
     const flag = active ? 1 : 0
 
     for (const mat of [pointMat, gridMat, eqMat]) {
@@ -315,6 +353,10 @@ export function createWebGLGlobe(
   }
 
   function applyAndRender(lonDeg: number, latDeg: number) {
+    if (disposed || hidden) {
+      dirty = true
+      return
+    }
     const { distance, radiusPx } = computeCameraDistance(
       width,
       height,
@@ -334,15 +376,48 @@ export function createWebGLGlobe(
     camera.position.set(0, 0, distance)
     camera.lookAt(0, 0, 0)
 
+    const now = performance.now()
+    const dt = Math.min(0.1, (now - previousFrame) / 1000)
+    previousFrame = now
+    const liquid = state.liquid
+    if (liquid?.time === 0 || (!liquid?.visibility && !state.driftEnabled && !state.reveal)) {
+      center()
+      pointer.set(0, 0)
+    }
+    pointer.lerp(target, 1 - Math.exp(-dt * 6))
+    glass.uniforms.uTime.value = liquid?.time ?? 0
+    glass.uniforms.uVisibility.value = liquid?.visibility ?? 0
+    glass.uniforms.uAmplitude.value = liquid?.amplitude ?? 0
+    glass.uniforms.uReveal.value = state.reveal
+    glass.mesh.visible = glass.uniforms.uVisibility.value > 0
+    const tilt = glass.mesh.visible ? 3 * (1 - state.reveal) : state.driftEnabled ? 1.1 : 0
+    lonDeg += pointer.x * tilt
+    latDeg += pointer.y * tilt * 0.5
+    // Carry the last idle rotation into the first few pixels of scroll.
+    // Both offsets reach zero before the India iris begins.
+    if (state.driftEnabled) {
+      idleLon = lonDeg - state.lonDeg
+      idleLat = latDeg - state.latDeg
+    } else if (state.reveal === 1) {
+      const carry = THREE.MathUtils.smoothstep(state.offsetXFraction, 0, CAMERA_CONFIG.heroOffset)
+      if (state.aperture.active || !carry) idleLon = idleLat = 0
+      lonDeg += idleLon * carry
+      latDeg += idleLat * carry
+    } else idleLon = idleLat = 0
     globeGroup.rotation.set(latDeg * DEG, -lonDeg * DEG, 0)
+    pointCloud.visible = occluderMesh.visible = state.reveal > 0
+    equatorLines.visible = gridLines.visible = state.reveal > 0.68
 
     const rev = Math.max(0, Math.min(1, state.reveal))
     const op = Math.max(0, Math.min(1, state.opacity))
     pointMat.uniforms.uReveal.value = rev
     pointMat.uniforms.uOpacity.value = op
     // Slightly firmer dark graticule legibility when inverted at low opacity over Snow White
-    const gratBoost = state.aperture.active ? 1.25 : 1.0
-    gridMat.uniforms.uAlpha.value = Math.min(0.45, GLOBE_VISUAL_CONFIG.graticuleOpacity * rev * op * gratBoost)
+    const gratBoost = state.aperture.active ? 1.25 : THREE.MathUtils.smoothstep(rev, 0.68, 1)
+    gridMat.uniforms.uAlpha.value = Math.min(
+      0.45,
+      GLOBE_VISUAL_CONFIG.graticuleOpacity * rev * op * gratBoost,
+    )
     eqMat.uniforms.uAlpha.value = Math.min(0.55, GLOBE_VISUAL_CONFIG.equatorOpacity * rev * op * gratBoost)
     syncApertureUniforms()
 
@@ -409,11 +484,13 @@ export function createWebGLGlobe(
   document.addEventListener('visibilitychange', onVisibilityChange)
   renderer.domElement.addEventListener('webglcontextlost', onContextLost, false)
 
+  container.appendChild(renderer.domElement)
   applyAndRender(state.lonDeg, state.latDeg)
 
   return {
     mode: 'webgl',
     setState(partial) {
+      if (partial.liquid) state.liquid = partial.liquid
       if (partial.lonDeg !== undefined) state.lonDeg = partial.lonDeg
       if (partial.latDeg !== undefined) state.latDeg = partial.latDeg
       if (partial.diameterFraction !== undefined) state.diameterFraction = partial.diameterFraction
@@ -433,9 +510,11 @@ export function createWebGLGlobe(
       return { ...state, aperture: { ...state.aperture }, indiaScreen: { ...state.indiaScreen } }
     },
     setDriftEnabled(enabled) {
-      if(state.driftEnabled===enabled) return
+      if (state.driftEnabled === enabled) return
       state.driftEnabled = enabled
       if (!enabled) {
+        center()
+        pointer.set(0, 0)
         driftAnchorTime = 0
         if (rafId) {
           cancelAnimationFrame(rafId)
@@ -483,6 +562,9 @@ export function createWebGLGlobe(
       if (rafId) cancelAnimationFrame(rafId)
       document.removeEventListener('visibilitychange', onVisibilityChange)
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
+      window.removeEventListener('pointermove', point)
+      document.documentElement.removeEventListener('pointerleave', center)
+      glass.dispose()
       occluderGeo.dispose()
       occluderMat.dispose()
       gridGeo.dispose()

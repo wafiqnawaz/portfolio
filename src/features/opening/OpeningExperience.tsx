@@ -18,7 +18,6 @@ import {
 } from '../../config/briefing'
 import { WorkRecordsStage, type WorkRecordsHandle } from '../archive/WorkRecordsStage'
 import { BeyondTerminalStage, type BeyondTerminalHandle } from '../beyond/BeyondTerminalStage'
-import { CalibrationLayer } from '../calibration/CalibrationLayer'
 import { GlobeStage } from '../globe/GlobeStage'
 import { computeCameraDistance } from '../globe/globeMath'
 import type { ApertureRect, GlobeController } from '../globe/globeScene'
@@ -34,19 +33,6 @@ const TOTAL_SCROLL_VH = M02_VH + M03_VH + M04_VH + CONTACT_VH
 const M04_END = 1 - CONTACT_VH / TOTAL_SCROLL_VH
 const M02_END = M02_VH / TOTAL_SCROLL_VH
 const M03_END = (M02_VH + M03_VH) / TOTAL_SCROLL_VH
-
-function ArrowDownIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M8 2.5V13.5M3.5 9L8 13.5L12.5 9" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  )
-}
-
-function readViewportLabel(): string {
-  if (typeof window === 'undefined') return '0 × 0'
-  return `${window.innerWidth} × ${window.innerHeight}`
-}
 
 function mixHex(a: [number, number, number], b: [number, number, number], t: number): string {
   const r = Math.round(mix(a[0], b[0], t))
@@ -87,16 +73,14 @@ export function OpeningExperience() {
     typeof window !== 'undefined' &&
     (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
       ? 'ready'
-      : 'calibrating',
+      : 'initializing',
   )
-  const [chapter, setChapter] = useState<ActiveChapter>('00 / INITIALIZATION')
+  const [chapter, setChapter] = useState<ActiveChapter>('00 / LOOK CLOSER')
   const [rendererMode, setRendererMode] = useState<'webgl' | 'canvas-fallback'>('webgl')
-  const [viewportLabel, setViewportLabel] = useState<string>(readViewportLabel)
-  const [calibrationSettled, setCalibrationSettled] = useState(false)
   const { syncMarkerOverlay, marker } = useIndiaOverlay(scrollProgressRef, handoffRef)
   const applyScrollProgress = useCallback((globalRaw: number, instant = false) => {
     const gp = clamp01(globalRaw)
-    if (!gp && introTlRef.current && introTlRef.current.progress() < 1) return
+    if (!gp && handoffRef.current.phase !== 'ready') return
     const p = instant ? Number(gp >= M02_END * 0.5) : clamp01(gp / M02_END) // local Milestone 02 progress [0..1]
     const m03 = clamp01((gp - M02_END) / (M03_END - M02_END)) // local Milestone 03 progress [0..1]
     const m04 = clamp01((gp - M03_END) / (M04_END - M03_END))
@@ -128,13 +112,12 @@ export function OpeningExperience() {
     // 0.00–0.18 (M02): Opening heading masks cleanly away
     const headOut = easeInOut(seg(p, 0, 0.16))
     if (heroOverlayRef.current) {
+      heroOverlayRef.current.inert = p > 0.08
       heroOverlayRef.current.style.opacity = String(1 - headOut)
       heroOverlayRef.current.style.transform = `translateY(${(-headOut * 22).toFixed(1)}px)`
     }
     if (exploreWrapRef.current) {
-      const exOut = easeInOut(seg(p, 0, 0.12))
       exploreWrapRef.current.inert = p > 0.08
-      exploreWrapRef.current.style.opacity = String(1 - exOut)
       exploreWrapRef.current.style.pointerEvents = p > 0.08 ? 'none' : 'auto'
     }
 
@@ -150,13 +133,18 @@ export function OpeningExperience() {
     )
     const diameterFraction = mix(diameterBase, SUBJECT_SCROLL_CONFIG.settledDiameterFraction, reframeT)
     const latDeg = mix(CAMERA_CONFIG.finalLatDeg, SUBJECT_SCROLL_CONFIG.tightLatDeg, zoomT)
-    const offsetXFraction = mix(0.082 * (1 - zoomT), SUBJECT_SCROLL_CONFIG.settledOffsetXFraction, reframeT)
+    const offsetXFraction = mix(
+      CAMERA_CONFIG.heroOffset * (1 - zoomT),
+      SUBJECT_SCROLL_CONFIG.settledOffsetXFraction,
+      reframeT,
+    )
     const opacity =
       mix(1, SUBJECT_SCROLL_CONFIG.settledGlobeOpacity, easeInOut(seg(p, 0.51, 0.72))) * (1 - archiveCoverT)
 
     const w = stage.clientWidth,
       h = stage.clientHeight
     const t = easeInOut(seg(p, 0.38, 0.65))
+    stage.toggleAttribute('data-iris-travel', t > 0 && t < 1)
     const { distance, radiusPx } = computeCameraDistance(w, h, diameterFraction)
     const coords = [
       INDIA_HANDOFF_COORDS.lon,
@@ -190,6 +178,7 @@ export function OpeningExperience() {
         latDeg,
         diameterFraction,
         reveal: 1,
+        liquid: { time: TIMELINE_CONFIG.ready, amplitude: 0, visibility: 0 },
         offsetXFraction,
         opacity,
         aperture,
@@ -197,7 +186,7 @@ export function OpeningExperience() {
 
     // Invert outer frame & HUD smoothly:
     // Dark (M01) -> Light (M02) -> Dark (M03) -> Light (M04 Beyond the Terminal)
-    const invToLight = easeInOut(seg(p, 0.46, 0.63))
+    const invToLight = easeInOut(seg(p, 0.52, 0.56))
     const invBackDark = instant ? archiveCoverT : easeInOut(seg(m03, 0.02, 0.14))
     const invM04Light = instant ? Number(m04 >= 0.1) : easeInOut(seg(m04, 0.12, 0.19))
     const uiInv = clamp01(invToLight * (1 - invBackDark) + invM04Light * (1 - close))
@@ -226,7 +215,7 @@ export function OpeningExperience() {
             ? '02 / WORK RECORDS'
             : p >= 0.48
               ? '01 / SUBJECT IDENTIFIED'
-              : '00 / INITIALIZATION'
+              : '00 / LOOK CLOSER'
     if (handoffRef.current.chapter !== nextChapter) {
       handoffRef.current.chapter = nextChapter
       if (isMountedRef.current) setChapter(nextChapter)
@@ -277,15 +266,24 @@ export function OpeningExperience() {
     beyondRef.current?.applyProgress(m04, close)
   }, [])
 
-  const handleGlobeReady = useCallback((controller: GlobeController) => {
-    const previous = globeRef.current
-    if (previous && previous !== controller) controller.setState(previous.getState())
-    globeRef.current = controller
-    handoffRef.current.globe = controller
-    handoffRef.current.rendererMode = controller.mode
-    setRendererMode(controller.mode)
-    setGlobeReady(true)
-  }, [])
+  const handleGlobeReady = useCallback(
+    (controller: GlobeController) => {
+      const previous = globeRef.current
+      const handoff = handoffRef.current
+      if (previous && previous !== controller) controller.setState(previous.getState())
+      globeRef.current = controller
+      handoffRef.current.globe = controller
+      handoffRef.current.rendererMode = controller.mode
+      setRendererMode(controller.mode)
+      // A context loss can happen halfway through an iris. Reproject its center
+      // for the orthographic canvas immediately, even if scrolling has stopped.
+      if (previous && handoff.scrollProgress > 0) {
+        applyScrollProgress(handoff.scrollProgress, handoff.reducedMotion)
+      }
+      setGlobeReady(true)
+    },
+    [applyScrollProgress],
+  )
 
   const handleModeChange = useCallback((mode: 'webgl' | 'canvas-fallback') => {
     handoffRef.current.rendererMode = mode
@@ -298,7 +296,6 @@ export function OpeningExperience() {
     window.__WAFIQ_OPENING_HANDOFF__ = handoffRef.current
 
     const onResize = () => {
-      setViewportLabel(readViewportLabel())
       ScrollTrigger.refresh()
     }
     window.addEventListener('resize', onResize, { passive: true })
@@ -327,300 +324,97 @@ export function OpeningExperience() {
     }
   }, [])
 
-  const applyFinalRestingFrame = useCallback((enableDrift: boolean) => {
-    const globe = globeRef.current
-    if (globe) {
-      globe.setState({
-        lonDeg: CAMERA_CONFIG.finalLonDeg,
-        latDeg: CAMERA_CONFIG.finalLatDeg,
-        diameterFraction: CAMERA_CONFIG.finalDiameterFraction,
-        reveal: 1,
-        offsetXFraction: 0.082,
-        opacity: 1,
-        aperture: { left: 0, top: 0, right: 0, bottom: 0, active: false },
-        driftEnabled: enableDrift,
-      })
-    }
-    handoffRef.current.phase = 'ready'
-    if (isMountedRef.current) {
-      setCalibrationSettled(true)
-      setPhase('ready')
-    }
-  }, [])
-
-  // 1. Unified 5.00s Opening Calibration + Earth Reveal Timeline
   useGSAP(
     () => {
-      if (!globeReady || !globeRef.current) return
-
-      const globe = globeRef.current
-      const cameraProxy = {
-        lon: CAMERA_CONFIG.initialLonDeg,
-        lat: CAMERA_CONFIG.initialLatDeg,
-        diameter: CAMERA_CONFIG.revealDiameterFraction,
-        reveal: 0,
-      }
-
-      const q = gsap.utils.selector(stageRef)
-      const calStage = q('[data-cal-stage]')
-      const calVoid = q('[data-cal-void]')
-      const calFrame = q('[data-cal-frame]')
-      const calEdges = q('[data-cal-edge]')
-      const calCorners = q('[data-cal-corner]')
-      const calTicks = q('[data-cal-ticks]')
-      const calAxes = q('[data-cal-axis]')
-      const calOptic = q('[data-cal-optic]')
-      const calInnerGeom = q('[data-cal-inner-geom]')
-      const calCenterPip = q('[data-cal-center-pip]')
-      const calComplete = q('[data-cal-complete]')
-      const calScanline = q('[data-cal-scanline]')
-      const calScanReveal = q('[data-cal-scan-reveal]')
-      const bandTop = q('[data-cal-band="top"]')
-      const bandMid = q('[data-cal-band="mid"]')
-      const bandLow = q('[data-cal-band="low"]')
-      const readoutTop = q('[data-cal-readout="top"]')
-      const readoutLow = q('[data-cal-readout="low"]')
-
-      const frameLines = q('.vf-corner')
-      const topRail = q('[data-top-rail]')
-      const bottomRail = q('[data-bottom-rail]')
-      const finalHeaderStatus = q('[data-status-lookup]')
-      const heroEyebrow = q('[data-hero-eyebrow]')
-      const heroLines = q('[data-hero-line]')
-      const exploreWrap = q('[data-explore-wrap]')
-
-      const syncGlobe = () => {
-        if (scrollProgressRef.current > 0.002) return
+      if (!globeReady) return
+      const handoff = handoffRef.current
+      const stage = stageRef.current!
+      const clock = { seconds: 0 }
+      const { morph, sphere, poster, ready } = TIMELINE_CONFIG
+      const cameraEase = gsap.parseEase('power3.inOut')
+      const draw = () => {
+        const t = clock.seconds
+        const phase: OpeningPhase =
+          t >= ready ? 'ready' : t >= sphere ? 'globe' : t >= morph ? 'morph' : 'liquid'
+        if (handoff.phase !== phase) {
+          handoff.phase = phase
+          setPhase(phase)
+        }
+        const travel = cameraEase(seg(t, sphere, poster))
+        const settle = easeInOut(seg(t, 1.02, sphere))
+        const emerge = easeOut(seg(t, 0, 0.4))
+        const reveal = easeInOut(seg(t, morph, 2.36))
+        const visibility = (0.28 + 0.72 * emerge) * (1 - easeInOut(seg(t, 1.78, 2.54)))
+        stage.style.setProperty('--poster', String(easeOut(seg(t, 2.53, 3.06))))
+        stage.style.setProperty('--fill', seg(t, 2.73, 3.16) * 100 + '%')
+        stage.style.setProperty('--action', String(easeOut(seg(t, 2.8, ready))))
+        if (handoff.scrollProgress > 0) return
         globeRef.current?.setState({
-          lonDeg: cameraProxy.lon,
-          latDeg: cameraProxy.lat,
-          diameterFraction: cameraProxy.diameter,
-          reveal: cameraProxy.reveal,
-          offsetXFraction:
-            (0.082 * (cameraProxy.diameter - CAMERA_CONFIG.revealDiameterFraction)) /
-            (CAMERA_CONFIG.finalDiameterFraction - CAMERA_CONFIG.revealDiameterFraction),
+          lonDeg: mix(CAMERA_CONFIG.initialLonDeg, CAMERA_CONFIG.finalLonDeg, travel),
+          latDeg: mix(CAMERA_CONFIG.initialLatDeg, CAMERA_CONFIG.finalLatDeg, travel),
+          diameterFraction: mix(
+            CAMERA_CONFIG.revealDiameterFraction,
+            CAMERA_CONFIG.finalDiameterFraction,
+            travel,
+          ),
+          offsetXFraction: CAMERA_CONFIG.heroOffset * travel,
+          reveal,
           opacity: 1,
+          liquid: { time: t, amplitude: 0.145 * (1 - settle), visibility },
           aperture: { left: 0, top: 0, right: 0, bottom: 0, active: false },
         })
       }
-
-      const vw = stageRef.current?.clientWidth || window.innerWidth
-      const vh = stageRef.current?.clientHeight || window.innerHeight
-      const revealInfo = computeCameraDistance(vw, vh, CAMERA_CONFIG.revealDiameterFraction)
-      const opticBaseSize = Math.min(vh * 0.55, 460)
-      const opticRingRadius = (opticBaseSize * 176) / 440
-      const morphScale = revealInfo.radiusPx / Math.max(opticRingRadius, 1)
-
-      gsap.set(frameLines, { scaleX: 0, scaleY: 0 })
-      gsap.set([topRail, bottomRail], { opacity: 0 })
-      gsap.set(finalHeaderStatus, { opacity: 0, y: 6 })
-      gsap.set(heroEyebrow, { opacity: 0, x: -8 })
-      gsap.set(heroLines, { clipPath: 'inset(100% 0% 0% 0%)', y: 20 })
-      gsap.set(exploreWrap, { opacity: 0, y: 10 })
-
-      if (reducedMotion) {
-        gsap.set(calStage, { autoAlpha: 0 })
-        gsap.set(frameLines, { scaleX: 1, scaleY: 1 })
-        gsap.set([topRail, bottomRail], { opacity: 1 })
-        gsap.set(finalHeaderStatus, { opacity: 1, y: 0 })
-        gsap.set(heroEyebrow, { opacity: 1, x: 0 })
-        gsap.set(heroLines, { clipPath: 'inset(0% 0% 0% 0%)', y: 0 })
-        gsap.set(exploreWrap, { opacity: 1, y: 0 })
-        applyFinalRestingFrame(false)
-        introTlRef.current = null
-        handoffRef.current.timeline = null
-        return
+      const finish = () => {
+        handoff.releaseGlobeToIdle()
+        try {
+          sessionStorage.setItem('wafiq:orbital', 'seen')
+        } catch {
+          /* storage may be disabled */
+        }
       }
-
-      gsap.set(calStage, { autoAlpha: 1 })
-      gsap.set(calVoid, { opacity: 1 })
-      gsap.set(calFrame, { opacity: 1, scale: 1 })
-      gsap.set(calEdges, { scaleX: 0, scaleY: 0 })
-      gsap.set(calCorners, { opacity: 0, scale: 0.72 })
-      gsap.set(calTicks, { opacity: 0 })
-      gsap.set(calAxes, { opacity: 0, scaleX: 0.25, scaleY: 0.25 })
-      gsap.set(calOptic, { opacity: 0, scale: 0.7, rotation: -6 })
-      gsap.set(calInnerGeom, { opacity: 0.3, scale: 0.9 })
-      gsap.set(calCenterPip, { opacity: 0 })
-      gsap.set(calComplete, { opacity: 0, scale: 0.96, letterSpacing: '0.28em' })
-      gsap.set(calScanline, { top: '0%', yPercent: -50, opacity: 0 })
-      gsap.set(calScanReveal, { clipPath: 'inset(0% 0% 100% 0%)' })
-      gsap.set([bandTop, bandMid, bandLow], { opacity: 0, scale: 0.88 })
-      gsap.set([readoutTop, readoutLow], { opacity: 0 })
-
-      const tl = gsap.timeline({
-        defaults: { overwrite: 'auto' },
-        onComplete: () => {
-          handoffRef.current.phase = 'ready'
-          if (isMountedRef.current) setPhase('ready')
-          if (handoffRef.current.scrollProgress === 0) {
-            globeRef.current?.setDriftEnabled(!handoffRef.current.reducedMotion)
-          }
-        },
-      })
-
-      introTlRef.current = tl
-      handoffRef.current.timeline = tl
-      handoffRef.current.phase = 'calibrating'
-      setPhase('calibrating')
-      setCalibrationSettled(false)
-      syncGlobe()
-      if (handoffRef.current.skipped)
-        queueMicrotask(() => {
-          if (introTlRef.current === tl) tl.progress(1)
-        })
-
-      // 0.00–0.65s: Frame corners, vernier ticks, central registration construct
-      tl.to(calCorners, { opacity: 1, scale: 1, duration: 0.28, stagger: 0.04, ease: 'power3.out' }, 0)
-      tl.to(calEdges, { scaleX: 1, scaleY: 1, duration: 0.42, ease: 'power2.out' }, 0.06)
-      tl.to(calTicks, { opacity: 1, duration: 0.32, ease: 'power2.out' }, 0.16)
-      tl.to(calAxes, { opacity: 1, scaleX: 1, scaleY: 1, duration: 0.36, ease: 'power2.out' }, 0.18)
-      tl.to(calOptic, { opacity: 1, scale: 1, rotation: 0, duration: 0.48, ease: 'power3.out' }, 0.08)
-      tl.to(calCenterPip, { opacity: 1, duration: 0.18, ease: 'power2.out' }, 0.4)
-
-      // 0.65–1.95s: Slow Signal Red horizontal scan line sweeps vertically
-      tl.set(calScanline, { top: '0%', opacity: 1 }, TIMELINE_CONFIG.scanStart)
-      tl.to(
-        calScanline,
-        { top: '100%', duration: TIMELINE_CONFIG.scanEnd - TIMELINE_CONFIG.scanStart, ease: 'none' },
-        TIMELINE_CONFIG.scanStart,
-      )
-      tl.to(
-        calScanReveal,
-        {
-          clipPath: 'inset(0% 0% 0% 0%)',
-          duration: TIMELINE_CONFIG.scanEnd - TIMELINE_CONFIG.scanStart,
-          ease: 'none',
-        },
-        TIMELINE_CONFIG.scanStart,
-      )
-      tl.to(readoutTop, { opacity: 1, duration: 0.22, stagger: 0.08, ease: 'power2.out' }, 0.6)
-      tl.to(bandTop, { opacity: 1, scale: 1, duration: 0.22, stagger: 0.04, ease: 'power2.out' }, 0.72)
-      tl.to(calInnerGeom, { opacity: 1, scale: 1, duration: 0.28, ease: 'power2.out' }, 1.04)
-      tl.to(bandMid, { opacity: 1, scale: 1, duration: 0.22, stagger: 0.04, ease: 'power2.out' }, 1.08)
-      tl.to(bandLow, { opacity: 1, scale: 1, duration: 0.22, stagger: 0.04, ease: 'power2.out' }, 1.38)
-      tl.to(readoutLow, { opacity: 1, duration: 0.2, stagger: 0.06, ease: 'power2.out' }, 1.38)
-
-      // 1.95–2.45s: Settle & CALIBRATION COMPLETE beat
-      tl.to(calScanline, { opacity: 0, duration: 0.16, ease: 'power2.out' }, TIMELINE_CONFIG.settleStart)
-      tl.call(
-        () => {
-          if (isMountedRef.current) setCalibrationSettled(true)
-        },
-        undefined,
-        TIMELINE_CONFIG.settleStart,
-      )
-      tl.to(
-        [calInnerGeom, calCenterPip],
-        { opacity: 0.18, duration: 0.2, ease: 'power2.out' },
-        TIMELINE_CONFIG.settleStart,
-      )
-      tl.to(
-        calComplete,
-        { opacity: 1, scale: 1, letterSpacing: '0.18em', duration: 0.26, ease: 'power3.out' },
-        TIMELINE_CONFIG.settleStart + 0.06,
-      )
-
-      // 2.45–3.25s: Ring expands & dotted Earth appears
-      tl.call(
-        () => {
-          handoffRef.current.phase = 'transitioning'
-          if (isMountedRef.current) setPhase('transitioning')
-        },
-        undefined,
-        TIMELINE_CONFIG.morphStart,
-      )
-      tl.to(
-        calComplete,
-        { opacity: 0, scale: 0.96, duration: 0.24, ease: 'power2.in' },
-        TIMELINE_CONFIG.morphStart,
-      )
-      tl.to(
-        [bandTop, bandMid, bandLow, calScanReveal, readoutTop, readoutLow, calTicks, calAxes],
-        { opacity: 0, duration: 0.34, ease: 'power2.in' },
-        TIMELINE_CONFIG.morphStart,
-      )
-      tl.to(
-        calFrame,
-        { scale: 0.88, opacity: 0, duration: 0.65, ease: 'power3.inOut' },
-        TIMELINE_CONFIG.morphStart + 0.05,
-      )
-      tl.to(
-        calOptic,
-        { scale: morphScale, duration: 0.8, ease: 'power2.inOut' },
-        TIMELINE_CONFIG.morphStart,
-      )
-      tl.to(calOptic, { opacity: 0, duration: 0.32, ease: 'power2.out' }, TIMELINE_CONFIG.morphStart + 0.56)
-      tl.to(
-        calVoid,
-        { opacity: 0, duration: 0.62, ease: 'power2.inOut' },
-        TIMELINE_CONFIG.morphStart + 0.14,
-      )
-      tl.set(calStage, { autoAlpha: 0 }, TIMELINE_CONFIG.morphEnd + 0.08)
-
-      tl.to(
-        cameraProxy,
-        { reveal: 1, duration: 0.68, ease: 'power2.out', onUpdate: syncGlobe },
-        TIMELINE_CONFIG.morphStart + 0.22,
-      )
-      tl.to(
-        frameLines,
-        { scaleX: 1, scaleY: 1, duration: 0.45, ease: 'power3.out' },
-        TIMELINE_CONFIG.morphStart + 0.35,
-      )
-      tl.to(
-        [topRail, bottomRail],
-        { opacity: 1, duration: 0.38, ease: 'power2.out' },
-        TIMELINE_CONFIG.morphStart + 0.46,
-      )
-      tl.to(
-        finalHeaderStatus,
-        { opacity: 1, y: 0, duration: 0.32, ease: 'power2.out' },
-        TIMELINE_CONFIG.morphStart + 0.52,
-      )
-
-      // 3.25–5.00s: Rotate & approach India
-      tl.to(
-        cameraProxy,
-        {
-          lon: CAMERA_CONFIG.finalLonDeg,
-          lat: CAMERA_CONFIG.finalLatDeg,
-          diameter: CAMERA_CONFIG.finalDiameterFraction,
-          duration: TIMELINE_CONFIG.approachEnd - TIMELINE_CONFIG.approachStart,
-          ease: 'power3.inOut',
-          onUpdate: syncGlobe,
-        },
-        TIMELINE_CONFIG.approachStart,
-      )
-
-      tl.to(heroEyebrow, { opacity: 1, x: 0, duration: 0.28, ease: 'power2.out' }, 4.34)
-      tl.to(
-        heroLines,
-        { clipPath: 'inset(0% 0% 0% 0%)', y: 0, duration: 0.46, stagger: 0.08, ease: 'power3.out' },
-        4.38,
-      )
-      tl.to(exploreWrap, { opacity: 1, y: 0, duration: 0.34, ease: 'power2.out' }, 4.62)
-
+      const tl = gsap
+        .timeline({ paused: true, onUpdate: draw, onComplete: finish })
+        .to(clock, { seconds: ready, duration: ready, ease: 'none' })
+      handoff.timeline = introTlRef.current = tl
+      let repeat = false
+      try {
+        repeat = sessionStorage.getItem('wafiq:orbital') === 'seen'
+      } catch {
+        /* first visit */
+      }
+      if (
+        reducedMotion ||
+        rendererMode === 'canvas-fallback' ||
+        handoff.skipped ||
+        window.scrollY > 0 ||
+        handoff.phase === 'ready'
+      ) {
+        tl.progress(1)
+      } else {
+        draw()
+        tl.timeScale(repeat ? 2.8 : 1).play()
+      }
+      const visibility = () => {
+        if (document.hidden) tl.pause()
+        else if (tl.progress() < 1) tl.resume()
+      }
+      document.addEventListener('visibilitychange', visibility)
       return () => {
+        document.removeEventListener('visibilitychange', visibility)
         tl.kill()
-        globe.setDriftEnabled(false)
+        handoff.timeline = introTlRef.current = null
+        globeRef.current?.setDriftEnabled(false)
       }
     },
-    {
-      scope: stageRef,
-      revertOnUpdate: true,
-      dependencies: [globeReady, reducedMotion, applyFinalRestingFrame],
-    },
+    { scope: stageRef, revertOnUpdate: true, dependencies: [globeReady, reducedMotion, rendererMode] },
   )
 
   useMasterTimeline(trackRef, handoffRef.current, globeReady, reducedMotion, applyScrollProgress)
   const handleSkip = useCallback(() => {
     handoffRef.current.skipped = true
-    const tl = introTlRef.current
-    if (tl) tl.progress(1)
-    else applyFinalRestingFrame(!reducedMotion)
+    introTlRef.current?.progress(1)
     requestAnimationFrame(() => exploreBtnRef.current?.focus({ preventScroll: true }))
-  }, [applyFinalRestingFrame, reducedMotion])
+  }, [])
 
   const handleSelectRecord = useCallback((index: number) => {
     handoffRef.current.scrollToRecord(index)
@@ -634,24 +428,11 @@ export function OpeningExperience() {
         ?.querySelector<HTMLButtonElement>('.skip-floating,.explore-btn')
         ?.focus({ preventScroll: true }),
     )
-    if (reducedMotion || !introTlRef.current) return
-    scrollProgressRef.current = 0
-    handoffRef.current.scrollProgress = 0
-    handoffRef.current.m02Progress = 0
-    handoffRef.current.m03Progress = 0
-    handoffRef.current.m04Progress = 0
-    handoffRef.current.activeRecordIndex = 0
-    handoffRef.current.chapter = '00 / INITIALIZATION'
-    handoffRef.current.indiaAnchor.markerActive = false
-    setChapter('00 / INITIALIZATION')
-    applyScrollProgress(0, true)
+    if (reducedMotion || rendererMode === 'canvas-fallback' || !introTlRef.current) return
     globeRef.current?.setDriftEnabled(false)
     handoffRef.current.skipped = false
-    handoffRef.current.phase = 'calibrating'
-    setCalibrationSettled(false)
-    setPhase('calibrating')
-    introTlRef.current.restart()
-  }, [reducedMotion, applyScrollProgress])
+    introTlRef.current.timeScale(1).restart(false, false)
+  }, [reducedMotion, rendererMode])
 
   const handleExplore = useCallback(() => {
     window.dispatchEvent(
@@ -662,10 +443,6 @@ export function OpeningExperience() {
   }, [])
 
   const isIntroActive = phase !== 'ready' && !reducedMotion
-  const rendererLabel = rendererMode === 'webgl' ? 'WEBGL' : 'CANVAS FALLBACK'
-  const interfaceStatus = globeReady && calibrationSettled ? 'READY' : 'INITIALIZING'
-  const sessionStatus = !globeReady ? 'WAITING' : calibrationSettled ? 'READY' : 'INITIALIZING'
-
   return (
     <div
       className="scroll-track"
@@ -719,71 +496,41 @@ export function OpeningExperience() {
           replay={handleReplay}
           webgl={rendererMode === 'webgl'}
         />
-        {/* Milestone 01.2 Optical Calibration Entrance (untouched) */}
-        <CalibrationLayer
-          viewportLabel={viewportLabel}
-          rendererLabel={rendererLabel}
-          interfaceStatus={interfaceStatus}
-          sessionStatus={sessionStatus}
+        <Hud
+          chapter={chapter}
+          replay={handleReplay}
+          skip={handleSkip}
+          active={isIntroActive}
+          jump={(v) => handoffRef.current.jump((window.innerHeight * v) / 100)}
         />
-
-        {isIntroActive && (
-          <button
-            type="button"
-            className="skip-floating"
-            onClick={handleSkip}
-            aria-label="Skip opening calibration and Earth reveal"
-          >
-            SKIP
-          </button>
-        )}
-
-        <Hud chapter={chapter} replay={handleReplay} ready={phase === 'ready'} />
-        {/* Opening resting heading (masks out cleanly as user scrolls into Milestone 02) */}
         <div
           className="hero-overlay"
-          inert={chapter !== '00 / INITIALIZATION'}
+          inert={chapter !== '00 / LOOK CLOSER' || isIntroActive}
           data-hero-block
           ref={heroOverlayRef}
         >
-          <div className="hero-eyebrow" data-hero-eyebrow>
-            <span className="hero-tick" aria-hidden="true" />
-            <span>WAFIQ</span>
+          <div className="hero-copy">
+            <h1 className="hero-title" aria-label="Curious by default.">
+              <span>CURIOUS</span>
+              <span className="hero-stroke" data-fill="BY DEFAULT.">
+                BY DEFAULT.
+              </span>
+            </h1>
+            <p>Cybersecurity student · Full-stack intern</p>
           </div>
-          <h1 className="hero-title">
-            <span className="hero-line-mask">
-              <span className="hero-line" data-hero-line>
-                AN UNFINISHED
-              </span>
-            </span>
-            <span className="hero-line-mask">
-              <span className="hero-line" data-hero-line>
-                PROFILE
-              </span>
-            </span>
-          </h1>
-        </div>
-
-        {/* Bottom briefing rail with real chapter progress line */}
-        <footer className="bottom-rail" data-bottom-rail>
-          <div className="bottom-progress-wrap" aria-hidden="true">
-            <div className="bottom-progress-track">
-              <div className="bottom-progress-fill" ref={progressFillRef} />
-            </div>
-          </div>
-
-          <div
-            className="explore-wrap"
-            data-explore-wrap
-            inert={chapter !== '00 / INITIALIZATION' || isIntroActive}
-            ref={exploreWrapRef}
-          >
-            <button ref={exploreBtnRef} type="button" className="explore-btn" onClick={handleExplore}>
-              <span className="explore-icon" aria-hidden="true">
-                <ArrowDownIcon />
-              </span>
-              <span>SCROLL TO EXPLORE</span>
+          <div className="explore-wrap" ref={exploreWrapRef}>
+            <button ref={exploreBtnRef} className="explore-btn" onClick={handleExplore}>
+              LOOK CLOSER{' '}
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M6 6L25 25M7 25H25V7" fill="none" stroke="currentColor" strokeWidth="2" />
+              </svg>
             </button>
+          </div>
+          <span className="experience-name">AN UNFINISHED PROFILE</span>
+        </div>
+        <footer hidden={chapter === '00 / LOOK CLOSER'} className="bottom-rail" aria-hidden="true">
+          <div className="bottom-progress-track">
+            <div className="bottom-progress-fill" ref={progressFillRef} />
           </div>
         </footer>
 
@@ -798,7 +545,40 @@ export function OpeningExperience() {
   )
 }
 
-function Hud({ chapter, replay, ready }: { chapter: ActiveChapter; replay: () => void; ready: boolean }) {
+const chapters = [
+  ['Home', 0],
+  ['About', M02_VH * 0.92],
+  ['Work', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.recordHoldCenters[0]],
+  ['Interests', M02_VH + M03_VH + M04_VH * 0.55],
+  ['Contact', TOTAL_SCROLL_VH],
+] as const
+
+function Hud({
+  chapter,
+  replay,
+  skip,
+  active,
+  jump,
+}: {
+  chapter: ActiveChapter
+  replay: () => void
+  skip: () => void
+  active: boolean
+  jump: (v: number) => void
+}) {
+  const menu = useRef<HTMLDetailsElement>(null)
+  const home = chapter === '00 / LOOK CLOSER'
+  useEffect(() => {
+    const close = (event: Event) => {
+      if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('focusin', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('focusin', close)
+    }
+  }, [])
   return (
     <>
       <div className="viewport-frame" aria-hidden="true">
@@ -806,12 +586,48 @@ function Hud({ chapter, replay, ready }: { chapter: ActiveChapter; replay: () =>
           <span key={c} className={'vf-corner vf-corner-' + c} />
         ))}
       </div>
-      <header className="top-rail" data-top-rail>
-        <span data-status-lookup>{chapter}</span>
-        {ready && chapter !== '04 / OPEN CHANNEL' && (
-          <button onClick={replay} className="ctrl-replay">
-            ↺ REPLAY
+      <header key={home ? 'home' : 'chapter'} className="top-rail">
+        {home ? <span className="wordmark">WAFIQ</span> : <span>{chapter}</span>}
+        {active ? (
+          <button className="skip-floating" onClick={skip}>
+            SKIP ↘
           </button>
+        ) : (
+          <div className="nav-controls">
+            {chapter !== '04 / OPEN CHANNEL' && (
+              <button className="ctrl-replay" onClick={replay}>
+                ↺ REPLAY
+              </button>
+            )}
+            {home && (
+              <details
+                ref={menu}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.currentTarget.open = false
+                    e.currentTarget.querySelector('summary')?.focus()
+                  }
+                }}
+              >
+                <summary>
+                  INDEX <i />
+                </summary>
+                <nav aria-label="Chapters">
+                  {chapters.map(([name, y], i) => (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        menu.current!.open = false
+                        jump(y)
+                      }}
+                    >
+                      0{i}　{name}
+                    </button>
+                  ))}
+                </nav>
+              </details>
+            )}
+          </div>
         )}
       </header>
     </>

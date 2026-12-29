@@ -12,10 +12,6 @@ export function useIndiaOverlay(
   const markerLabelRef = useRef<SVGGElement>(null)
   const leaderPathRef = useRef<SVGPathElement>(null)
   const leaderDotRef = useRef<SVGCircleElement>(null)
-  const markerBgRef = useRef<SVGRectElement>(null)
-  const markerTitleRef = useRef<SVGTextElement>(null)
-  const markerSubRef = useRef<SVGTextElement>(null)
-
   // Keep India marker & leader line pixel-locked to projected geographic coordinates
   const syncMarkerOverlay = useCallback((gState: Readonly<GlobeState>) => {
     const p = scrollProgressRef.current
@@ -26,12 +22,12 @@ export function useIndiaOverlay(
     const h = window.innerHeight
 
     const markerIn = easeOut(seg(p, 0.01, 0.16))
-    const markerActive = p > 0 && p < 0.62 && anchor.visible
+    const markerActive = p > 0 && p < 0.47 && anchor.visible
     handoffRef.current.indiaAnchor.markerActive = markerActive
 
     if (markerGroupRef.current) {
       // Quietly fade bright red ring once subject copy settles over left column so it never obscures text
-      const textHoldFade = 1 - seg(p, 0.44, 0.62)
+      const textHoldFade = 1 - seg(p, 0.41, 0.47)
       markerGroupRef.current.style.opacity = markerActive ? String(markerIn * textHoldFade) : '0'
       markerGroupRef.current.setAttribute(
         'transform',
@@ -42,53 +38,24 @@ export function useIndiaOverlay(
     // Single segmented identification ring: expands once 0.8x -> 1.25x, scroll-driven & reversible
     if (markerRingRef.current) {
       const ringProgress = easeOut(seg(p, 0.02, 0.18))
-      const ringScale = mix(0.8, 1.25, ringProgress)
+      const iris = gState.aperture
+      const ringScale = Math.max(mix(0.8, 1.25, ringProgress), (iris.right - iris.left) / 36)
       markerRingRef.current.setAttribute('transform', `scale(${ringScale.toFixed(3)})`)
     }
 
-    // INDIA / SUBJECT REGION label settles cleanly and flips color strictly when inside Snow White aperture
+    // Extend the leader away from the geographic anchor, then yield to the iris.
+    const leaderDraw = easeInOut(seg(p, 0.08, 0.28))
+    const leaderFade = 1 - easeInOut(seg(p, 0.36, 0.415))
+    const seedX = anchor.x + w * 0.105
+    const seedY = anchor.y - h * 0.085
+    const elbowX = anchor.x + h * 0.085
     if (markerLabelRef.current) {
-      const labelIn = easeOut(seg(p, 0.06, 0.2))
-      const labelOut = 1 - easeInOut(seg(p, 0.56, 0.68))
-      const shiftX = (1 - labelIn) * 8
-      markerLabelRef.current.style.opacity = String(labelIn * labelOut)
-      markerLabelRef.current.setAttribute('transform', `translate(${(22 + shiftX).toFixed(1)} -14)`)
-
-      const ap = gState.aperture
-      const labelInWhite =
-        ap.active &&
-        anchor.x + 18 >= ap.left &&
-        anchor.x + 18 <= ap.right &&
-        anchor.y - 18 >= ap.top &&
-        anchor.y - 18 <= ap.bottom
-      if (markerBgRef.current) {
-        markerBgRef.current.setAttribute(
-          'fill',
-          labelInWhite ? 'rgba(238,244,248,0.96)' : 'rgba(2,3,4,0.9)',
-        )
-        markerBgRef.current.setAttribute(
-          'stroke',
-          labelInWhite ? 'rgba(2,3,4,0.18)' : 'rgba(238,244,248,0.22)',
-        )
-        markerBgRef.current.setAttribute('stroke-width', '1')
-      }
-      if (markerTitleRef.current) {
-        markerTitleRef.current.setAttribute('fill', labelInWhite ? '#020304' : '#EEF4F8')
-      }
-      if (markerSubRef.current) {
-        markerSubRef.current.setAttribute(
-          'fill',
-          labelInWhite ? 'rgba(2,3,4,0.82)' : 'rgba(238,244,248,0.82)',
-        )
-      }
+      markerLabelRef.current.style.opacity = String(easeOut(seg(p, 0.2, 0.29)) * leaderFade)
+      markerLabelRef.current.setAttribute(
+        'transform',
+        `translate(${seedX - anchor.x + 12} ${seedY - anchor.y + 6})`,
+      )
     }
-
-    // Thin red leader line extending from India anchor toward the white aperture origin
-    const leaderDraw = easeInOut(seg(p, 0.18, 0.38))
-    const leaderFade = 1 - easeInOut(seg(p, 0.56, 0.68))
-    const seedX = w * 0.62
-    const seedY = h * 0.44
-    const elbowX = anchor.x + (seedX - anchor.x) * 0.48
     if (leaderPathRef.current) {
       if (markerActive && leaderDraw > 0.005 && leaderFade > 0.005) {
         const d = `M ${anchor.x.toFixed(1)} ${anchor.y.toFixed(1)} L ${elbowX.toFixed(1)} ${seedY.toFixed(1)} L ${seedX.toFixed(1)} ${seedY.toFixed(1)}`
@@ -121,19 +88,14 @@ export function useIndiaOverlay(
           r="18"
           fill="none"
           strokeWidth="1.25"
+          vectorEffect="non-scaling-stroke"
           strokeDasharray="16 12"
         />
         {/* Core Signal Red geographic dot (7px diameter) */}
         <circle className="geo-dot-core" r="3.5" />
 
         <g ref={markerLabelRef} className="geo-label-group">
-          <rect ref={markerBgRef} x="-8" y="-15" width="172" height="37" fill="rgba(2,3,4,0.82)" />
-          <text ref={markerTitleRef} className="geo-label-primary" x="0" y="0">
-            INDIA
-          </text>
-          <text ref={markerSubRef} className="geo-label-sub" x="0" y="15">
-            SUBJECT REGION
-          </text>
+          <text className="geo-label-primary">INDIA</text>
         </g>
       </g>
     </svg>

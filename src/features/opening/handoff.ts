@@ -3,9 +3,9 @@ import type { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { INDIA_HANDOFF_COORDS, RECORDS_SCROLL_CONFIG, SUBJECT_SCROLL_CONFIG } from '../../config/briefing'
 import type { GlobeController } from '../globe/globeScene'
 
-export type OpeningPhase = 'calibrating' | 'transitioning' | 'ready'
+export type OpeningPhase = 'initializing' | 'liquid' | 'morph' | 'globe' | 'ready'
 export type ActiveChapter =
-  | '00 / INITIALIZATION'
+  | '00 / LOOK CLOSER'
   | '01 / SUBJECT IDENTIFIED'
   | '02 / WORK RECORDS'
   | '03 / BEYOND THE TERMINAL'
@@ -58,8 +58,8 @@ function getTravelPx(): number {
 export function createOpeningHandoff(): OpeningHandoffState {
   const handoff: OpeningHandoffState = {
     milestone: '05',
-    phase: 'calibrating',
-    chapter: '00 / INITIALIZATION',
+    phase: 'initializing',
+    chapter: '00 / LOOK CLOSER',
     scrollProgress: 0,
     m02Progress: 0,
     m03Progress: 0,
