@@ -115,8 +115,8 @@ export const ARCHIVE_FILES: readonly ArchiveFileEntry[] = [
     question: 'How do you make a complex product feel intuitive?',
     placeholderLabel: 'APPROVED SCREENSHOT PENDING // NDA',
     link: {
-      label: 'NAYAKLABS.COM',
-      url: 'https://nayaklabs.com/',
+      label: 'NAYAKLABS.XYZ',
+      url: 'https://nayaklabs.xyz/',
     },
   },
   {
@@ -214,7 +214,7 @@ export const CONTACTS: readonly ContactEntry[] = [
     id: 'linkedin',
     label: 'LinkedIn',
     value: 'wafiqnawaz',
-    href: 'https://in.linkedin.com/in/wafiqnawaz',
+    href: 'https://www.linkedin.com/in/wafiqnawaz/',
     status: 'verified',
   },
 ]
