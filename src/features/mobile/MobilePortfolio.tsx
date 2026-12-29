@@ -93,8 +93,8 @@ export function MobilePortfolio() {
               <div className="m-portrait-wrap">
                 <img
                   src={smallPortrait}
-                  width="620"
-                  height="759"
+                  width="616"
+                  height="728"
                   style={{ width: '100%', height: 'auto', display: 'block' }}
                   alt="Wafiq"
                 />

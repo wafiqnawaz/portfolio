@@ -1,3 +1,4 @@
+import { createSignal, portraitFrame, smooth, workFocus } from '../globe/signal'
 import { useIndiaOverlay } from './useIndiaOverlay'
 import { clamp01, seg, easeOut, easeInOut, mix } from './motion'
 import { OpenChannel, type ChannelHandle } from '../contact/OpenChannel'
@@ -21,7 +22,7 @@ import { BeyondTerminalStage, type BeyondTerminalHandle } from '../beyond/Beyond
 import { GlobeStage } from '../globe/GlobeStage'
 import { computeCameraDistance } from '../globe/globeMath'
 import type { ApertureRect, GlobeController } from '../globe/globeScene'
-import { SubjectBriefing } from '../subject/SubjectBriefing'
+import { SubjectBriefing, type SubjectBriefingHandle } from '../subject/SubjectBriefing'
 import { createOpeningHandoff, type ActiveChapter, type OpeningPhase } from './handoff'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
@@ -49,6 +50,10 @@ export function OpeningExperience() {
   const trackRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLElement>(null)
   const globeRef = useRef<GlobeController | null>(null)
+  const globeParallaxRef = useRef<HTMLDivElement>(null)
+  const signalRef = useRef<ReturnType<typeof createSignal> | null>(null)
+  const seedRef = useRef<HTMLDivElement>(null)
+  const subjectRef = useRef<SubjectBriefingHandle>(null)
   const recordsRef = useRef<WorkRecordsHandle>(null)
   const beyondRef = useRef<BeyondTerminalHandle>(null)
   const introTlRef = useRef<gsap.core.Timeline | null>(null)
@@ -122,9 +127,10 @@ export function OpeningExperience() {
     }
 
     // Globe camera choreography (reverses cleanly across M02, hides behind archive in M03)
-    const zoomT = easeInOut(seg(p, 0.18, 0.38))
-    const reframeT = easeInOut(seg(p, 0.65, 0.82))
-    const archiveCoverT = instant ? Number(m03 > 0.06) : easeInOut(seg(m03, 0, 0.15))
+    const zoomT = smooth(seg(p, 0.135, 0.245))
+    const reframeT = smooth(seg(p, 0.69, 0.895))
+    const work = instant ? Number(m03 > 0.06) : m03
+    const contracting = smooth(seg(work, 0.044, 0.104))
 
     const diameterBase = mix(
       CAMERA_CONFIG.finalDiameterFraction,
@@ -138,13 +144,26 @@ export function OpeningExperience() {
       SUBJECT_SCROLL_CONFIG.settledOffsetXFraction,
       reframeT,
     )
-    const opacity =
-      mix(1, SUBJECT_SCROLL_CONFIG.settledGlobeOpacity, easeInOut(seg(p, 0.51, 0.72))) * (1 - archiveCoverT)
-
-    const w = stage.clientWidth,
-      h = stage.clientHeight
-    const t = easeInOut(seg(p, 0.38, 0.65))
-    stage.toggleAttribute('data-iris-travel', t > 0 && t < 1)
+    const w = stage.clientWidth, h = stage.clientHeight
+    const bounds = subjectRef.current?.bounds()
+    const frame = bounds && portraitFrame(bounds, w, h, p)
+    const focus = workFocus(w, h, work)
+    const departure = p >= 0.245 && p < 0.695
+    const gathering = work >= 0.025 && work < 0.145
+    const signal = frame && (departure || gathering) && signalRef.current
+      ? signalRef.current(w, h, globe.mode === 'canvas-fallback', frame, p, work, focus)
+      : null
+    // Once the print covers the points, return the same draw call to the
+    // faint, resting geography. On exit the print hands it back in reverse.
+    const exposure = smooth(seg(p, 0.622, 0.695))
+    const release = smooth(seg(work, 0.025, 0.046))
+    const restingGlobe = reframeT * (1 - smooth(seg(work, 0.005, 0.025)))
+    const opacity = gathering
+      ? release * (1 - smooth(seg(work, 0.112, 0.145)))
+      : 1 - exposure + SUBJECT_SCROLL_CONFIG.settledGlobeOpacity * restingGlobe
+    const gridOpacity = 1 - smooth(seg(p, 0.265, 0.46)) + reframeT * (1 - smooth(seg(work, 0, 0.025)))
+    const t = smooth(seg(p, 0.265, 0.54))
+    stage.toggleAttribute('data-iris-travel', (t > 0 && t < 1) || (contracting > 0 && contracting < 1))
     const { distance, radiusPx } = computeCameraDistance(w, h, diameterFraction)
     const coords = [
       INDIA_HANDOFF_COORDS.lon,
@@ -158,21 +177,28 @@ export function OpeningExperience() {
       globe.mode === 'webgl'
         ? projectGeoToScreen(...coords, distance, offsetXFraction)
         : projectGeoToOrthoScreen(...coords, radiusPx, offsetXFraction)
-    const rx = t * Math.hypot(w, h) * (0.92 + 0.08 * t)
-    const ry = rx * (1 - 0.15 * Math.sin(t * Math.PI))
+    const cx = work > 0 ? focus.x : origin.x
+    const cy = work > 0 ? focus.y : origin.y
+    const rx = (work > 0 ? (1 - contracting) * 0.82 : t * 0.81) * Math.hypot(w, h)
+    const ry = rx * (1 - 0.1 * Math.sin(t * Math.PI))
     const aperture: ApertureRect = {
-      left: origin.x - rx,
-      right: origin.x + rx,
-      top: origin.y - ry,
-      bottom: origin.y + ry,
-      active: t > 0,
+      left: cx - rx, right: cx + rx, top: cy - ry, bottom: cy + ry, active: rx > 0,
+    }
+    const iris = `ellipse(${rx}px ${ry}px at ${cx}px ${cy}px)`
+    if (seedRef.current) {
+      const seed = smooth(seg(work, 0.072, 0.097)) * (1 - smooth(seg(work, 0.116, 0.14)))
+      seedRef.current.style.opacity = String(seed)
+      if (seed) {
+        const scale = mix(1, focus.width / 440, focus.approach)
+        seedRef.current.style.transform = `translate3d(${focus.x}px, ${focus.y}px, 0) scale(${scale})`
+      }
     }
     if (apertureRef.current) {
-      apertureRef.current.style.clipPath = `ellipse(${rx}px ${ry}px at ${origin.x}px ${origin.y}px)`
+      apertureRef.current.style.clipPath = iris
       apertureRef.current.style.opacity = t ? '1' : '0'
-      apertureRef.current.style.visibility = archiveCoverT === 1 ? 'hidden' : 'visible'
+      apertureRef.current.style.visibility = aperture.active ? 'visible' : 'hidden'
     }
-    if (archiveCoverT < 1 || globe.getState().opacity > 0)
+    if (work < 0.145 || globe.getState().opacity > 0)
       globe.setState({
         lonDeg: CAMERA_CONFIG.finalLonDeg,
         latDeg,
@@ -181,15 +207,16 @@ export function OpeningExperience() {
         liquid: { time: TIMELINE_CONFIG.ready, amplitude: 0, visibility: 0 },
         offsetXFraction,
         opacity,
+        signal,
+        gridOpacity,
         aperture,
       })
 
     // Invert outer frame & HUD smoothly:
     // Dark (M01) -> Light (M02) -> Dark (M03) -> Light (M04 Beyond the Terminal)
-    const invToLight = easeInOut(seg(p, 0.52, 0.56))
-    const invBackDark = instant ? archiveCoverT : easeInOut(seg(m03, 0.02, 0.14))
+    const invToLight = easeInOut(seg(p, 0.455, 0.52))
     const invM04Light = instant ? Number(m04 >= 0.1) : easeInOut(seg(m04, 0.12, 0.19))
-    const uiInv = clamp01(invToLight * (1 - invBackDark) + invM04Light * (1 - close))
+    const uiInv = clamp01(invToLight * (1 - contracting) + invM04Light * (1 - close))
     const fgColor = mixHex(LIGHT_RGB, DARK_RGB, uiInv)
     stage.style.setProperty('--hud-fg', fgColor)
     stage.style.setProperty(
@@ -211,9 +238,9 @@ export function OpeningExperience() {
         ? '04 / OPEN CHANNEL'
         : m04 >= 0.1
           ? '03 / BEYOND THE TERMINAL'
-          : m03 >= 0.06
+          : work >= 0.115
             ? '02 / WORK RECORDS'
-            : p >= 0.48
+            : p >= 0.515
               ? '01 / SUBJECT IDENTIFIED'
               : '00 / LOOK CLOSER'
     if (handoffRef.current.chapter !== nextChapter) {
@@ -224,47 +251,30 @@ export function OpeningExperience() {
       progressFillRef.current.style.transform = `scaleX(${gp.toFixed(4)})`
     }
 
-    // Subject Briefing reveal (M02 0.63–0.78) & clean retraction (M03 0.00–0.15)
-    if (p > 0.1) {
-      const img = stage.querySelector<HTMLImageElement>('[data-sub-portrait]:not([src])')
-      if (img) img.src = img.dataset.source!
-    }
     const subLayer = stage.querySelector<HTMLElement>('.subject-stage-layer')
+    const subVisible = p > 0.515 && work < 0.075
+    const subInteractive = p >= 0.925 && work < 0.032
     if (subLayer) {
-      const visible = p > 0.65 && archiveCoverT < 1
-      subLayer.style.visibility = visible ? 'visible' : 'hidden'
-      subLayer.style.opacity = visible ? '1' : '0'
+      subLayer.style.visibility = subVisible ? 'visible' : 'hidden'
+      subLayer.style.opacity = subVisible ? '1' : '0'
+      subLayer.style.clipPath = t < 1 ? iris : 'none'
+      subLayer.style.pointerEvents = subInteractive ? 'auto' : 'none'
     }
-    const subRoot =
-      p > 0.65 && archiveCoverT < 1 && stage.querySelector<HTMLElement>('[data-subject-content]')
-    if (subRoot) {
-      const activeSub = p > 0.65 && archiveCoverT < 1
-      subRoot.style.pointerEvents = p > 0.7 && m03 < 0.06 ? 'auto' : 'none'
-      const masks = subRoot.querySelectorAll<HTMLElement>('[data-sub-mask]')
-      masks.forEach((el, idx) => {
-        const mt = easeOut(seg(p, 0.65 + idx * 0.03, 0.75 + idx * 0.03))
-        el.style.clipPath = `inset(${((1 - mt) * 100).toFixed(1)}% 0% 0% 0%)`
-        el.style.transform = `translateY(${((1 - mt) * 18).toFixed(1)}px)`
-      })
-      const reveals = subRoot.querySelectorAll<HTMLElement>('[data-sub-reveal]')
-      reveals.forEach((el, idx) => {
-        const rt = easeOut(seg(p, 0.66 + idx * 0.02, 0.76 + idx * 0.02))
-        el.style.opacity = String(activeSub ? rt : 0)
-        el.style.transform = `translateY(${((1 - rt) * 12).toFixed(1)}px)`
-      })
-      const portrait = subRoot.querySelector<HTMLElement>('[data-sub-portrait]')
-      if (portrait) {
-        const pt = easeOut(seg(p, 0.65, 0.82))
-        portrait.style.transform = `translateY(${(1 - pt) * 28}px)`
-        portrait.style.clipPath = pt === 1 ? 'none' : `ellipse(${pt * 92}% ${pt * 115}% at 50% 45%)`
-        portrait.style.opacity = String(activeSub ? pt : 0)
-      }
+    if (frame && bounds) subjectRef.current?.applyProgress(p, work, subInteractive, frame, bounds)
+    if (!subInteractive && globeParallaxRef.current) {
+      globeParallaxRef.current.style.transform = ''
     }
 
     const exit = instant ? Number(m04 >= 0.1) : easeInOut(seg(m04, 0, 0.1))
-    handoffRef.current.activeRecordIndex = recordsRef.current?.applyProgress(m03, exit) ?? 0
+    handoffRef.current.activeRecordIndex = recordsRef.current?.applyProgress(m03, exit, focus) ?? 0
     beyondRef.current?.applyProgress(m04, close)
   }, [])
+
+  const handlePortraitReady = useCallback((img: HTMLImageElement) => {
+    signalRef.current ??= createSignal(img)
+    const state = handoffRef.current
+    if (state.scrollProgress > 0) applyScrollProgress(state.scrollProgress, state.reducedMotion)
+  }, [applyScrollProgress])
 
   const handleGlobeReady = useCallback(
     (controller: GlobeController) => {
@@ -360,6 +370,8 @@ export function OpeningExperience() {
           offsetXFraction: CAMERA_CONFIG.heroOffset * travel,
           reveal,
           opacity: 1,
+          signal: null,
+          gridOpacity: 1,
           liquid: { time: t, amplitude: 0.145 * (1 - settle), visibility },
           aperture: { left: 0, top: 0, right: 0, bottom: 0, active: false },
         })
@@ -420,8 +432,17 @@ export function OpeningExperience() {
     handoffRef.current.scrollToRecord(index)
   }, [])
 
+  const handleGlobeParallax = useCallback((dx: number, dy: number) => {
+    if (!globeParallaxRef.current) return
+    globeParallaxRef.current.style.transform =
+      Math.abs(dx) < 0.02 && Math.abs(dy) < 0.02
+        ? ''
+        : `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`
+  }, [])
+
   const handleReplay = useCallback(() => {
     beyondRef.current?.pause()
+    subjectRef.current?.resetInteraction()
     handoffRef.current.jump(0, true)
     requestAnimationFrame(() =>
       stageRef.current
@@ -460,15 +481,18 @@ export function OpeningExperience() {
         {/* Expanding geometric Snow White aperture driven by leader line & ScrollTrigger */}
         <div className="white-aperture" ref={apertureRef} data-white-aperture aria-hidden="true" />
 
-        {/* Single shared WebGL/Canvas Dotted Earth (inverts cleanly inside aperture) */}
-        <GlobeStage
-          onControllerReady={handleGlobeReady}
-          onModeChange={handleModeChange}
-          onFrameSync={syncMarkerOverlay}
-        />
+        {/* Single shared WebGL/Canvas Dotted Earth (nested wrapper owns ±3px M02 pointer parallax) */}
+        <div className="globe-parallax-layer" ref={globeParallaxRef} aria-hidden="true">
+          <GlobeStage
+            onControllerReady={handleGlobeReady}
+            onModeChange={handleModeChange}
+            onFrameSync={syncMarkerOverlay}
+          />
+        </div>
 
         {/* Real Geographic India Marker + Segmented Ring + Leader Line */}
         {marker}
+        <div ref={seedRef} className="work-seed" aria-hidden="true" />
         {/* Desktop Subject Briefing Layer (revealed cleanly inside white aperture) */}
 
         <div
@@ -476,7 +500,13 @@ export function OpeningExperience() {
           inert={chapter !== '01 / SUBJECT IDENTIFIED'}
           aria-hidden={chapter !== '01 / SUBJECT IDENTIFIED'}
         >
-          <SubjectBriefing />
+          <SubjectBriefing
+            ref={subjectRef}
+            reducedMotion={reducedMotion}
+            onGlobeParallax={handleGlobeParallax}
+            onPortraitReady={handlePortraitReady}
+            preload={phase === 'ready'}
+          />
         </div>
 
         {/* Milestone 03 — Work Records Depth Carousel */}
@@ -547,7 +577,7 @@ export function OpeningExperience() {
 
 const chapters = [
   ['Home', 0],
-  ['About', M02_VH * 0.92],
+  ['About', M02_VH],
   ['Work', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.recordHoldCenters[0]],
   ['Interests', M02_VH + M03_VH + M04_VH * 0.55],
   ['Contact', TOTAL_SCROLL_VH],

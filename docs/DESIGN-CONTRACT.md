@@ -1,14 +1,14 @@
 # WAFIQ / LOOK CLOSER — The Human Signal
 
-**Baseline** — V2.1 working tree on top of Optical Dossier `4dc5366`. The liquid opening is newer than that checkpoint. Read the files on disk before using Git history as a reference. Paths below are relative to the repository root unless a directory is specified.
+**Baseline** — V2.3 local review extends the V2.2.1 working tree over published V2.1 (`b3fec80`). Read the files on disk before using Git history as a reference. Paths below are relative to the repository root unless a directory is specified.
 
-**How to use this contract** — Values and behavior describe the current source. “Keep” and “Review” identify constraints for future work. Measurements in G come from the local V2.1 review. They are comparison points, not guarantees. Update the relevant section when Wafiq approves a change.
+**How to use this contract** — Values and behavior describe the current source. “Keep” and “Review” identify constraints for future work. G distinguishes the current build from earlier browser measurements. They are comparison points, not guarantees. Update the relevant section when Wafiq approves a change.
 
 ## A. Creative direction
 
 The Arctic technical briefing supplied the dark and light fields, geographic precision and restrained technical lettering. Optical Dossier stripped back the frame, opened the portrait into white space and gave each chapter its own silhouette. Look Closer replaced the separate five-second calibration scan with a material change the visitor can follow.
 
-**Glass → Earth → India → iris → person → work prints → film gate → eclipse.** Each scene borrows something visible from its predecessor. The droplet rounds out while land develops on its skin. A place on that land becomes the aperture. A stack of work compresses into the strip visitors can pull. The final eclipse recalls the opening sphere. Replay closes the loop.
+**Glass → Earth → India → reconstruction → portrait → work prints → film gate → eclipse.** The droplet rounds out as land develops on its skin. From India a wave releases the geographic dots. They form Wafiq’s face, first in points, then in glyphs, then in natural colour. The view draws back to make room for his name and story. Visitors can inspect the print again. As they leave, the same dots gather around the red mark that locates the first work print. The stack compresses into a strip visitors can pull. The final eclipse recalls the opening sphere. Replay closes the loop.
 
 Keep a single dominant shape at each stop. Give its edge, scale and placement a purpose before animating it. The poster overlaps the Earth, the portrait has room to breathe and the gallery bends while its caption stays readable. This contrast between movement and stillness gives visitors time to understand both the object and the person.
 
@@ -38,7 +38,7 @@ Preserve solid negative space. Use an ellipse to reveal identity, a strip mask t
 | --- | --- | --- |
 | Desktop frame | Wordmark 800 at 34px/44px. Chapter 16px, navigation 15px, secondary title 14px mono. | Sticky 100dvh stage, minimum 540px. Four 14px corners inset by `clamp(16px,2.5vw,36px)` horizontally and `clamp(14px,2.4vh,28px)` vertically. Rails at 5% sides and 4vh ends. |
 | Hero | 800, `clamp(4.5rem,min(13.1vw,22vh),14rem)`, line height .84, tracking −.012em. Role `clamp(18px,1.58vw,26px)`. | Left 6vw, vertically centred. Role follows by 3.2vh, action by 5vh. Keep the two headline lines intact. |
-| About | Name 800 at `min(26vw,40vh)`/1. Intro `clamp(18px,1.6vw,24px)`, facts 18–22px. | 7vw inset, intro 39vw capped at 39ch. Portrait bottom right at 2%, width `min(49vw,72vh)`. Check the 4:3 override. |
+| About | Name 800 at `min(46.7cqw,106cqh)`/.86 in the remaining grid space above the biography. Lead 20–32px, intro 17–20px, facts 16–18px, labels and hint 14px mono. | Fixed left column at 5% with 52% width. The portrait uses `min(44%,78vh)`, aspect 11/13, 3% from the right and 24px bleed below the stage. The arc remains at right −6vw, top 4vh. |
 | Work | Title 800 at `min(9.4vw,15vh)`/.91, narrower for NayakLabs. Prose `clamp(18px,1.43vw,23px)`. | Print centred at 55% / 47%, width `min(70vw,115vh)`, aspect 1.6. Copy at 8% / 49%, prose 32vw. A dark left falloff protects it. Check heights ≤670px. |
 | Interests | Background word 31vw, Photography 19vw, opacity .105. Title `min(7.1vw,11vh)`, observation 18–22px. | Strip inset 13% top and 27% bottom. Figure width `min(42vw,48vh)`. Caption 8% from sides, 12% from bottom. |
 | Contact | Name 19cqw, body `clamp(18px,3.6cqw,24px)`, links 18–23px. | Centred grid with 4vh gaps. Card width `min(44vw,70vh,680px)`, aspect 1.6 and 7% internal padding. |
@@ -67,16 +67,28 @@ Pointer smoothing uses `1 − exp(−6 dt)` with dt capped at .1s. Longitude res
 
 ### Scroll and interaction
 
-`useMasterTimeline.ts` drives one linear GSAP cursor from track top/top to bottom/bottom. Native travel is **740vh** inside an **840vh** track. Scrub is .22s. The hero precedes the travel. Values below are fractions of each chapter, independent of elapsed time.
+`useMasterTimeline.ts` drives one linear GSAP cursor from track top/top to bottom/bottom. Native travel is **765vh** inside an **865vh** track. On desktop non-touch, non-reduced-motion browsers, **Lenis** (`autoRaf: false`, `smoothWheel: true`, `syncTouch: false`, `lerp: 0.12`, `wheelMultiplier: 1.0`) runs inside `gsap.ticker` (`lagSmoothing(0)`) with ScrollTrigger `scrub: true` (no double smoothing). Reduced motion and coarse-pointer devices disable Lenis and use `scrub: true` (reduced) or `.22s` (native fallback). The hero precedes the travel. Values below are fractions of each chapter, independent of elapsed time.
 
 | Range | Entry, reading hold and exit |
 | --- | --- |
-| M02 · 0–120vh | Hero fades and moves up 22px by .16. Marker fades in .01–.16, ring scales .8→1.25 over .02–.18. Leader draws .08–.28. From .18–.38 centre the globe, push to .97 height and tilt to 21.2°N. Iris opens .38–.65. Globe opacity reaches .12 over .51–.72. Reframe to .78 height and +.21 width over .65–.82. Portrait rises 28px, name unmasks and facts rise 12px in .02 progress increments. Hold through 1. |
-| M03 · 120–480vh | An ellipse at 70% / 48% opens and −9° rotates flat by .12. About clears by .15. Hold centres are .19, .45, .70, .94. Each transition spans ±.06 around the adjacent midpoint with cubic in/out. The previous print exits left. Compress to 3.5% height over the first .10 of M04. |
-| M04 · 480–630vh | A curved inset opens over .09–.20, overlapping Work's last squeeze. Vertical travel leaves selection alone. Horizontal drag, arrows and buttons select one of six. During M05's first .22, a centred circle contracts from 72vmax to zero. |
-| M05 · 630–740vh | Mount after .22. Over .22–.55, cubic out raises the centre 24px and reveals the eclipse. Enable interaction after 80% of that local ramp. Hold to the end. Reverse below the reveal to unmount. Replay returns home. |
+| M02 · 0–145vh | Hero recedes 22px by .16. India appears .01–.16, leader draws .065–.18. Centre and tighten the globe .135–.245. Points depart .245–.598 as the iris opens .265–.54. Develop the monochrome print .56–.683, fade points .622–.695 and restore colour .665–.842. Pull back .685–.895. Return geography to .11 opacity .69–.895. Unmask WAFIQ .741–.913, arc .745–.935 and copy in sequence .825–.997. Hold through 1. |
+| M03 · 145–505vh | Return to glyphs .005–.032 as copy and title clear by .066. Bring back points .025–.046, release the print .034–.055 and close the iris .044–.104. Contract the points into an orbit and follow its centre into ReMi .098–.159. Copy enters .133–.18. Hold centres stay .19, .45, .70, .94. Each transition spans ±.06 around the adjacent midpoint with cubic in/out. The previous print exits left. Compress to 3.5% height over the first .10 of M04. |
+| M04 · 505–655vh | A curved inset opens over .09–.20, overlapping Work's last squeeze. Vertical travel leaves selection alone. Horizontal drag, arrows and buttons select one of six. During M05's first .22, a centred circle contracts from 72vmax to zero. |
+| M05 · 655–765vh | Mount after .22. Over .22–.55, cubic out raises the centre 24px and reveals the eclipse. Enable interaction after 80% of that local ramp. Hold to the end. Reverse below the reveal to unmount. Replay returns home. |
 
-**Projection example.** Use `computeCameraDistance` and the current viewport, orientation and offset. Project 79°E / 22°N with `projectGeoToScreen` for WebGL or `projectGeoToOrthoScreen` for Canvas. With `t = easeInOut(seg(p,.38,.65))`, radii are `t × hypot(w,h) × (.92 + .08t)` and `rx × (1 − .15 sin(πt))`. Feed one centre and radii to the DOM ellipse and renderer bounds. GLSL converts CSS pixels to physical bottom-up coordinates. Canvas clips both passes. Reproject on resize and renderer change. Keep the subject hidden until p > .65 and the marker absent at rest.
+**About typography stays fixed.** Keep the WAFIQ heading, biography, facts, mode control, hint and navigation outside all pointer transforms. Never translate, rotate or scale readable typography in response to the cursor. Only chapter entry and exit may move the About text. Size the name from the actual space remaining above the wrapped copy. Reserve space for both mode labels. Verify zero movement of text bounds and at least 24px of visible clearance between the Q and the cutout at every pointer extreme. Aim for 40px or more.
+
+**Inspection wave (M02).** `asciiPortrait.ts` creates the print from the decoded desktop WebP at its natural resolution. Keep the crop and alpha identical. IBM Plex Mono 500 glyphs at 5–6.5px pitch sit over photographic shading. Test the silhouette on pointer entry. Invert the plane’s perspective to locate the wave and damp pointer updates over .24s. Propagate once over .82s and return over .62s, proportional to remaining travel. Combine 3, 5 and 9 angular cycles with amplitudes 4.4%, 2.3% and 1.2%. A 9 CSS px blur gives a roughly 23px transition across which glyph opacity replaces photographic detail. Preserve edge alpha and stop at the complete print. Keep the `aria-pressed` full-mode toggle independent of hover (.45s). Human is the initial and Replay default.
+
+Keep scroll on `.subject-portrait-scroll` and both representations together inside `.subject-portrait-tilt` with 1500px perspective. Only optical graphics and the photograph respond to the pointer. Use independent `gsap.quickTo` drivers with .65s power3.out damping. Maximum horizontal and vertical travel is 3/1.8px for the globe, 16/10px for the portrait and 22/13.2px for the arc. Cap rotation at 2° Y and 1° X. Recenter on exit and stop tracking when inactive. Reduced motion uses instant inspection and no parallax.
+
+**Reconstruction (M02).** Project 79°E / 22°N with `projectGeoToScreen` for WebGL or `projectGeoToOrthoScreen` for Canvas. With `t = smooth(seg(p,.265,.54))`, use `rx = .81 × hypot(w,h) × t` and `ry = rx × (1 − .10 sin(πt))`. Share the centre and radii across the DOM, globe and points. Reproject after resize or renderer change.
+
+Sample the approved portrait once at half resolution. Weight horizontal strips by alpha, local luminance contrast and facial detail. Pair all 9,980 geographic vertices to targets in vertical order, then left to right in bands of 128. Preserve indices in either direction. Delay the .245–.473 curved travel by up to .125 according to chord distance from India. Change diameter and opacity with tone. Feed one reusable buffer of CSS x, y, diameter and opacity to the existing point draw or the Canvas fallback. Keep sampling, matching and sorting out of frame updates.
+
+**Camera (M02).** Measure the untilted portrait once per layout. Use `portraitFrame` for both the projected points and the DOM plane. Push from 1.155× to 1.22× over .32–.625 with the eyes near 50% / 30.8% of the stage, allowing for headroom and bottom coverage. Pull back to the exact measured right column at 1×. Apply pointer tilt only inside that plane after the pullback.
+
+**Work focus (M03).** Curl the same points inward .048–.087 with up to .015 stagger. Shrink the white field from .82 viewport diagonals around 55% / 47%. A red centre appears .072–.097 inside an orbit of radius .081 viewport heights. Move that centre to 65.6% / 14% of the actual ReMi print as the print grows from .23× to 1×. Fade out the centre .116–.14 and the expanding orbit .112–.145. Keep both transforms tied to `workFocus`. Reduced motion cuts directly to About at M02 .50 and Work after M03 .06.
 
 **Work example.** `DepthCarousel.layout` uses perspective 1450px. For signed distance d from the continuous cursor, depth is −240|d|px, horizontal travel is 155d px plus a signed offset up to 10vw. Tilt reaches ±18°, scale falls to .90, and the next print has .60 opacity. The brief reflection peaks halfway between holds. `maxRecedingBlurPx` is a config value only. Current layout applies no blur.
 
@@ -84,7 +96,7 @@ Pointer smoothing uses `1 − exp(−6 dt)` with dt capped at .1s. Longitude res
 
 **Contact example.** Pointer tilt uses GSAP `quickTo`, ±8°, .34s `power3.out`. Leaving recentres it. Explicit button activation rotates a separate inner face 180° over .63s `power3.inOut`. Keep direct links outside that button.
 
-**Interruptions and alternatives.** All jumps use `handoff.jump`, .55s `power2.inOut`. Wheel, touchstart, pointerdown, keydown, resize or a new jump cancels the tween. Refresh reconciles the scrub and draws again. Recompute from progress in either direction. Reduced motion uses direct scrub, instant jumps, discrete chapter changes, rounded record positions, zero gallery bend, static eclipse and instant flip without tilt or intro drift. Canvas bypasses the liquid but retains scrolling and projection. See G for lifecycle details.
+**Interruptions and alternatives.** Route jumps through `handoff.jump`. When Lenis is active, only Lenis writes scroll position, including instant Replay. A .55s eased jump yields to wheel, touchstart, pointerdown, keydown, resize or a replacement jump via `lenis.reset()`. Keep the GSAP scroll tween exclusive to the native fallback. Refresh reconciles the scrub and draws again. Recompute from progress in either direction. Reduced motion uses direct scrub, instant jumps, discrete chapter changes, rounded record positions, zero gallery bend, static eclipse and instant flip without tilt or intro drift. Canvas bypasses the liquid but retains scrolling and projection. See G for lifecycle details.
 
 ## D. Component & asset library
 
@@ -94,12 +106,13 @@ Paths in this table start at `src/features/`. Local means project code with no e
 | --- | --- | --- | --- |
 | `DesktopExperience` · `desktop/DesktopExperience.tsx` | Lazy boundary for desktop CSS and `OpeningExperience` | Keep mobile imports outside it | Local |
 | `OpeningExperience` and `Hud` · `opening/OpeningExperience.tsx` | Stage, clock, chapter, Skip, Replay and index. Pass jumps through the handoff. | 3.2s intro, one master cursor | Local |
-| `useMasterTimeline` · `opening/useMasterTimeline.ts` | Track ref, handoff state, ready, reduced, render callback | .22s scrub, one cancellable jump | Local |
+| `useMasterTimeline` · `opening/useMasterTimeline.ts` | Track ref, handoff state, ready, reduced, render callback | Lenis (`autoRaf: false`, `lerp: 0.12`, desktop non-touch only) + `scrub: true` (`.22s` native fallback), cancellable jump | Local + `lenis` |
 | `GlobeStage` · `globe/GlobeStage.tsx` | `onControllerReady`, `onModeChange`, `onFrameSync`. Owns renderer lifetime and orbital SVG. | Transform a fixed 800px frame by radius/400 to avoid layout shifts | Local |
 | `makeLiquid` · `globe/liquidMaterial.ts` | Returns mesh, shared uniforms, material uniforms and dispose. Use in `globe/globeScene.ts`. | Share time, pointer and amplitude across passes | Local Three.js shader |
-| `useIndiaOverlay` · `opening/useIndiaOverlay.tsx` | Progress and handoff refs. Returns SVG marker and frame sync callback. | Leader clears .36–.415, marker gone by .47 | Local |
-| `SubjectBriefing` · `subject/SubjectBriefing.tsx` | `SUBJECT`, `FACTS` and `data-sub-*` hooks | Parent attaches portrait source after .10 and animates masks | Local |
-| `WorkRecordsStage` · `archive/WorkRecordsStage.tsx` and `archive/DepthCarousel.ts` | `onSelectRecord`, `reducedMotion`. `applyProgress(p,exit)` returns active index. | Finite cursor and depth layout, no autoplay | [Depth Carousel](https://reactbits.dev/components/depth-carousel) · `c3acc40d` |
+| `useIndiaOverlay` · `opening/useIndiaOverlay.tsx` | Progress and handoff refs. Returns SVG marker and frame sync callback. | Leader clears .218–.275, marker gone by .398 | Local |
+| `createSignal` · `globe/signal.ts` | Decoded portrait and existing geographic positions. Share `portraitFrame` and `workFocus` with DOM layers. | One projected attribute in `globeScene.ts`, same coordinates in `canvasFallback.ts` | Local |
+| `SubjectBriefing` · `subject/SubjectBriefing.tsx` + `subject/asciiPortrait.ts` | `SUBJECT`, `FACTS`, `reducedMotion`, `onGlobeParallax`. `applyProgress(p,work,interactive,frame,bounds)` and `resetInteraction()`. | Dual Human/ASCII aligned layers, travelling glyph wave, 2.5D parallax, keyboard toggle | Local (inspired by React Bits Halftone Reveal concepts; zero copied code) |
+| `WorkRecordsStage` · `archive/WorkRecordsStage.tsx` and `archive/DepthCarousel.ts` | `onSelectRecord`, `reducedMotion`. `applyProgress(p,exit,focus)` returns active index. | Finite cursor and depth layout, no autoplay | [Depth Carousel](https://reactbits.dev/components/depth-carousel) · `c3acc40d` |
 | `BeyondTerminalStage` · `beyond/BeyondTerminalStage.tsx` and `beyond/LiquidDrag.ts` | `reducedMotion`, `applyProgress(p,close)`, `pause()`. Drag API exposes go, stop and dispose. | Adapted pointer and flick logic, local SVG edges and 288/29 spring | [Liquid Drag](https://reactbits.dev/components/liquid-drag) · `2603731f` |
 | `OpenChannel` · `contact/OpenChannel.tsx` | `reduce`, `webgl`, `replay`, `applyProgress(p)`. Owns mount and external links. | Static CSS dot mask at 30/42/53vh plus optional shader | Local |
 | `GradientASCII` · `contact/GradientASCII.tsx` | Eclipse, two palette endpoints, IBM Plex Mono, cell 18, density .55, glyph .22, gradient .14 | Glow .05, flow .25, speed .30, flicker .05, scramble radius .06, no intro or click effect | [Gradient ASCII](https://www.reactbits.dev/backgrounds/gradient-ascii) · `d526b50d` |
@@ -115,7 +128,7 @@ The earlier local review notes record [Flex Carousel](https://reactbits.dev/comp
 | Source | Current use and replacement rules |
 | --- | --- |
 | `src/features/globe/earthData.generated.ts` | Packed public-domain Natural Earth 50m Land. 9,980 desktop points including 2,509 coastline points. Preserve coordinates, flags and projection. The compact data tier does not imply a mobile globe. |
-| `src/assets/portrait-review.webp` and `portrait-small.webp` | 1130×1383 / 122,516 bytes and 620×759 / 41,970 bytes. Keep alpha, aspect, features and natural texture. Preserve `originals/` outside deployable assets. |
+| `src/assets/portrait-human.webp` and `portrait-small.webp` | 880×1040 at 120,642 bytes and 616×728 at 35,306 bytes. Both use the same crop from the untouched warm studio master `originals/wafiq-v221-studio.png`. Local PyMatting closed-form alpha and foreground estimation used a hand-marked trimap around curls and jacket. Keep the original lighting and skin texture. Exclude originals and review files from builds. |
 | `src/assets/work/0.webp` through `2.webp` | 1600×1000 concepts mapped in `DepthCarousel.ts` to RetailMind, Linux and NayakLabs. Keep “CONCEPT ART” until approved real imagery replaces it. Future Work is typographic. |
 | `src/assets/plates/0.webp` through `5.webp` | Six 452×564 AI illustrations mapped by ID in `src/config/art.ts`. Both editions disclose them. Future owned or licensed shots should leave room for curved edges and 1.14× image overscan. Test wide Films and Gaming crops separately. |
 | `public/data/earth-fallback.svg` | Referenced in the React noscript block. The working WebGL fallback is `globe/canvasFallback.ts`. Do not assume a complete no-JavaScript site. |
@@ -127,7 +140,7 @@ The M-numbers are implementation shorthand. HUD numbers run 00–04. Use C for e
 | Chapter | Visitor experience and approved composition | Interaction and handoff to preserve |
 | --- | --- | --- |
 | M01 · Look Closer | Establish curiosity immediately with WAFIQ and one irregular transparent form. Resolve to **CURIOUS / BY DEFAULT.** overlapping a right-weighted Earth. “An Unfinished Profile” is secondary. | `OpeningExperience` + `GlobeStage`. Subtle pointer response, Skip, Replay, index and Look Closer ↘. Reading hold has no India marker. Native scroll brings the projected point into focus. |
-| M02 · Subject Identified | Connect place to person. A white iris reveals the cutout, giant name, one sentence and three unboxed facts. The receding globe leaves the face and type clear. | `useIndiaOverlay` + `SubjectBriefing`. Scroll inverts the same pixels in DOM and canvas. Hold the portrait still. Work enters off-axis over the white field. |
+| M02 · Subject Identified | Connect place to person. The globe’s dots reconstruct the face inside the iris. Pull back for the name, one sentence and three unboxed facts. | `useIndiaOverlay` + `createSignal` + `SubjectBriefing`. Keep type still during inspection. Gather the portrait points around the first work print’s red mark. |
 | M03 · Work Records | Give each question a different silhouette. Wave field, nested geometry, architectural fins and an unresolved question mark share one legible foreground article. | `WorkRecordsStage`. Scroll, indexed buttons and left/right keys reach the same holds. Keep a single active link where available. The prints flatten into the next gate. |
 | M04 · Beyond the Terminal | Reveal personal taste through a dominant print, curved neighbours, oversized background word and first-person observation. Films widens, Bikes and Gaming change height. | `BeyondTerminalStage`. Drag, buttons and keys select horizontally. Preserve `touch-action: pan-y`, finite ends and the separate caption. The light field contracts into darkness. |
 | M05 · Open Channel | Return to the globe's circular language through sparse glyphs and a 22-ellipse mark on one physical-looking contact card. | `OpenChannel`. Flip is optional. Email, GitHub and LinkedIn remain directly available. Replay Briefing returns to the beginning. |
@@ -136,7 +149,7 @@ The M-numbers are implementation shorthand. HUD numbers run 00–04. Use C for e
 
 ## F. Content & personality
 
-Use `src/config/content.ts` for `SUBJECT`, `FACTS`, `ARCHIVE_FILES`, `INTEREST_ENTRIES` and `CONTACTS`. Check both editions when changing a fact. The hero role, flip-card line and desktop education suffix are also written directly in their components.
+Use `src/config/content.ts` for `SUBJECT`, `FACTS`, `ARCHIVE_FILES`, `INTEREST_ENTRIES` and `CONTACTS`. Check both editions when changing a fact. The hero role and flip-card line are also written directly in their components.
 
 - Wafiq studies BTech CSE (Cybersecurity) at S-VYASA in Bengaluru, comes from Ballari, Karnataka, and is a full-stack intern at NayakLabs. Keep the scope of his frontend contribution accurate. Never invent seniority, outcomes, awards, clients or numbers.
 - Prefer a concrete observation like “I keep thinking about the pause before a cut.” Allow a little wit and an unanswered question. Cut generic promises about transforming industries.
@@ -153,20 +166,21 @@ Keep per-frame transforms in refs, uniforms and CSS properties. Use React state 
 
 **Extending safely.** Inspect the caller and the two adjoining holds before changing a stage. Derive a clamped local progress from the existing master. Give each property one owner and make rendering the same progress repeatable in either direction. If changing lengths, reconcile `briefing.ts`, total track, chapter boundaries, HUD colours, index destinations, `handoff.ts` and reduced-motion cutovers together.
 
-- Example — Linux lives at `120 + .45 × 360 = 282vh`. `scrollToRecord(1)` jumps to that position. Changing only React selection would be undone by the next scroll frame. For a new record update the ID union, manifest, art map, hold centres, short tab format and mobile details. Check the last hold before compression.
+- Example — Linux lives at `145 + .45 × 360 = 307vh`. `scrollToRecord(1)` jumps to that position. Changing only React selection would be undone by the next scroll frame. For a new record update the ID union, manifest, art map, hold centres, short tab format and mobile details. Check the last hold before compression.
 - For a new interest update both ID and plate maps, the caption's literal `/ 06`, credit, crop CSS and mobile intrinsic sizes. Preserve clamped navigation. Keep work and plate image assignment deferred until their local progress is positive.
 
-**Measured comparison points.** The local `v2.1-review.zip` summary reports the following Vite output in decimal kB. Future target budgets are recommendations.
+**Measured comparison points.** V2.3 local Vite output in decimal kB. Lenis stays in the lazy desktop bundle.
 
 | Asset | Minified / gzip kB | Future review target |
 | --- | --- | --- |
-| Entry JS | 230.99 / 72.52 | Keep near 73 gzip. No desktop imports on touch. |
+| Entry JS | 231.06 / 72.60 | Keep near 73 gzip. No desktop imports on touch. |
 | Entry CSS | 13.29 / 3.16 | Keep near 3–4 gzip. Investigate growth well before 25. |
-| Lazy desktop JS | 801.98 / 267.72 | Keep near 268 gzip. Vite already warns above 500 minified. Explain additions. |
-| Desktop CSS | 13.64 / 4.01 | Keep near 4 gzip. |
+| Lazy desktop JS | 844.07 / 281.46 | +2.71 gzip over V2.2.1. Keep signal data derived from existing assets. |
+| Desktop CSS | 16.53 / 4.75 | +.04 gzip over V2.2.1. Keep near 5 gzip. |
+| Portrait WebPs | `120.64` desktop / `35.30` mobile | Under 140 kB desktop, 45 kB mobile. |
 | Work and plates | 20,672–168,922 bytes each on disk | Aim below 180 kB each. |
 
-Prior production tests used headless Chromium 160 with SwiftShader. Touch emulation made 17 requests per tested size through contact navigation and loaded zero desktop bundles. Desktop tests reported zero unexpected layout shift. The recorded run reached hero readiness at 3,731ms from navigation. These observations do not establish hardware frame rate, real input feel, cross-browser results or screen-reader behavior. The older V1 animatic is design history only.
+V2.3 production checks used headless Chromium 160 with SwiftShader. At 1920×1080, 1440×900 and 1280×720, minimum Q clearances were 65, 60 and 124px with zero measured pointer displacement of the text. Forward and reverse point checksums matched at departure, reconstruction and the Work orbit. Touch emulation made 17 requests per tested size through contact navigation and loaded zero desktop bundles. These observations do not establish hardware frame rate, real input feel, cross-browser results or screen-reader behaviour.
 
 ## H. Quality gates
 
@@ -177,6 +191,8 @@ For future visual work, use the actual app in a real local browser. Check each a
 - [ ] Compare paused entry, midpoint, reading hold and exit. One anchor, readable type, intentional edge, no scrim bleed, clipped copy, merged letters, duplicate globe or dashboard furniture.
 - [ ] Watch forward and backward motion. Test cold and repeat visits, Skip, Replay from contact, early wheel, interrupted index jump, rapid end-to-start, resize mid-iris and tab hide/return. Confirm India appears only after scroll and both inversion masks agree.
 - [ ] Check 1920×1080, 1440×900, 1280×720, 390×844 and 768×1024. Include wide touch at 1280px and switch input capabilities. Inspect network requests, portrait crop, text wrapping, focus and horizontal overflow.
+- [ ] Scrub both ways through M02 .353, .601, .865 and M03 .105, .122. Compare point positions on reversal, confirm the eye anchor at the print handoff and check that the red centre stays registered with ReMi during growth.
+- [ ] At About, compare the rendered name, copy and control bounds at rest, left, right, all corners and hover. Check Q clearance against nontransparent pixels, matching Human/ASCII alpha, wave propagation to the full silhouette and a neutral exit in both directions.
 - [ ] Use keyboard alone. Check Tab, Enter/Space, Escape, arrow selection, visible focus, inactive layers, headings, accessible names, live captions, AA contrast, ≥44px targets and direct contact access. Check all four records and six interests, rapid changes, drag cancellation and exact rest.
 - [ ] Test reduced motion on load and during Replay. Disable WebGL and force loss during liquid and iris. Confirm a single replacement globe and a usable static contact scene.
 - [ ] Run `npm run build` (TypeScript no-emit plus Vite) and `git diff --check`. No separate lint or test script currently exists. Check console, page errors, failed requests, transfer sizes, layout shift, hidden activity and lifecycle cleanup. Separate emulation from physical-device evidence.

@@ -63,7 +63,7 @@ export function createCanvasFallbackGlobe(
     const r = state.radiusPx
 
     ctx.save()
-    const gratBoost = isInverted ? 1.25 : 1
+    const gratBoost = (state.gridOpacity ?? 1) * (isInverted ? 1.25 : 1)
     ctx.lineWidth = 0.8
     const step = GLOBE_VISUAL_CONFIG.graticuleStepDeg
     const rgb = isInverted ? '2,3,4' : '238,244,248'
@@ -103,6 +103,11 @@ export function createCanvasFallbackGlobe(
       ctx.stroke()
     }
 
+    // The moving signal is drawn once after both geographic passes.
+    if (state.signal) {
+      ctx.restore()
+      return
+    }
     const data = getEarthPoints(width < 768)
     const baseR = (width < 768 ? GLOBE_VISUAL_CONFIG.mobileDotSizePx : GLOBE_VISUAL_CONFIG.desktopDotSizePx) * 0.44
     ctx.fillStyle = colorHex
@@ -172,6 +177,21 @@ export function createCanvasFallbackGlobe(
       drawGlobePass(lonDeg, latDeg, PALETTE.snowWhite, rev, op, false)
     }
 
+    if (state.signal) {
+      const pts = state.signal
+      const rx = (ap.right - ap.left) / 2, ry = (ap.bottom - ap.top) / 2
+      ctx.save()
+      for (let k = 0; k < pts.length; k += 4) {
+        if (pts[k + 3] < 0.015) continue
+        const x = pts[k], y = pts[k + 1]
+        const inside = ap.active && ((x - ap.left) / rx - 1) ** 2 + ((y - ap.top) / ry - 1) ** 2 <= 1
+        ctx.fillStyle = inside ? PALETTE.polarNight : PALETTE.snowWhite
+        ctx.globalAlpha = op * pts[k + 3]
+        const size = pts[k + 2] * 0.74
+        ctx.fillRect(x - size / 2, y - size / 2, size, size)
+      }
+      ctx.restore()
+    }
     frameSync?.({ ...state, lonDeg, latDeg })
   }
 
@@ -205,6 +225,8 @@ export function createCanvasFallbackGlobe(
   return {
     mode: 'canvas-fallback',
     setState(partial) {
+      if (partial.signal !== undefined) state.signal = partial.signal
+      if (partial.gridOpacity !== undefined) state.gridOpacity = partial.gridOpacity
       if (partial.lonDeg !== undefined) state.lonDeg = partial.lonDeg
       if (partial.latDeg !== undefined) state.latDeg = partial.latDeg
       if (partial.diameterFraction !== undefined) state.diameterFraction = partial.diameterFraction

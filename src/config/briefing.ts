@@ -72,14 +72,14 @@ export const INDIA_HANDOFF_COORDS = {
 
 export const SUBJECT_SCROLL_CONFIG = {
   /** Desktop scroll distance for Milestone 02 transition (vh). */
-  scrollSegmentVh: 120,
+  scrollSegmentVh: 145,
   scrubSeconds: 0.22,
   /** Moderate camera zoom toward India (93% -> 97% viewport height). */
   tightDiameterFraction: 0.97,
   /** Quiet background globe reframe on final Subject Briefing (reduced density behind bio). */
   settledDiameterFraction: 0.78,
-  settledOffsetXFraction: 0.21,
-  settledGlobeOpacity: 0.12,
+  settledOffsetXFraction: 0.22,
+  settledGlobeOpacity: 0.11,
   /** Slight camera tilt toward India during zoom. */
   tightLatDeg: 21.2,
 } as const

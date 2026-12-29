@@ -22,12 +22,12 @@ export function useIndiaOverlay(
     const h = window.innerHeight
 
     const markerIn = easeOut(seg(p, 0.01, 0.16))
-    const markerActive = p > 0 && p < 0.47 && anchor.visible
+    const markerActive = p > 0 && p < 0.398 && anchor.visible
     handoffRef.current.indiaAnchor.markerActive = markerActive
 
     if (markerGroupRef.current) {
-      // Quietly fade bright red ring once subject copy settles over left column so it never obscures text
-      const textHoldFade = 1 - seg(p, 0.41, 0.47)
+      // The expanding ring hands its edge to the iris as points leave the globe.
+      const textHoldFade = 1 - seg(p, 0.30, 0.398)
       markerGroupRef.current.style.opacity = markerActive ? String(markerIn * textHoldFade) : '0'
       markerGroupRef.current.setAttribute(
         'transform',
@@ -44,13 +44,13 @@ export function useIndiaOverlay(
     }
 
     // Extend the leader away from the geographic anchor, then yield to the iris.
-    const leaderDraw = easeInOut(seg(p, 0.08, 0.28))
-    const leaderFade = 1 - easeInOut(seg(p, 0.36, 0.415))
+    const leaderDraw = easeInOut(seg(p, 0.065, 0.18))
+    const leaderFade = 1 - easeInOut(seg(p, 0.218, 0.275))
     const seedX = anchor.x + w * 0.105
     const seedY = anchor.y - h * 0.085
     const elbowX = anchor.x + h * 0.085
     if (markerLabelRef.current) {
-      markerLabelRef.current.style.opacity = String(easeOut(seg(p, 0.2, 0.29)) * leaderFade)
+      markerLabelRef.current.style.opacity = String(easeOut(seg(p, 0.13, 0.19)) * leaderFade)
       markerLabelRef.current.setAttribute(
         'transform',
         `translate(${seedX - anchor.x + 12} ${seedY - anchor.y + 6})`,

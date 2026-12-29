@@ -41,7 +41,10 @@ export interface ContactEntry {
 export const SUBJECT = {
   name: 'WAFIQ',
   role: 'CYBERSECURITY STUDENT',
-  intro: 'I study cybersecurity and build for the web. I like finding out how things work.',
+  leadLine1: 'Curiosity is a terrible habit.',
+  leadLine2: 'Fortunately, it’s useful.',
+  intro:
+    'I study cybersecurity, build for the web, and spend a little too much time figuring out how things work.',
   base: 'Bengaluru, India',
   regionCoords: '79°E / 22°N',
   desktopHint: 'For the full interactive experience, open on a laptop or desktop.',
@@ -53,20 +56,18 @@ export const SUBJECT = {
 export const FACTS: readonly FactEntry[] = [
   {
     id: 'education',
-    label: 'EDUCATION',
-    value: 'BTech CSE (Cybersecurity), S-VYASA',
-    detail: 'Bengaluru, India',
+    label: 'Education',
+    value: 'BTech CSE (Cybersecurity), S-VYASA, Bengaluru',
   },
   {
     id: 'base',
-    label: 'FROM',
+    label: 'From',
     value: 'Ballari, Karnataka',
   },
   {
     id: 'experience',
-    label: 'EXPERIENCE',
-    value: 'Full-stack intern at NayakLabs',
-    detail: 'Contributing to frontend development across most of NayakLabs’ products.',
+    label: 'Currently',
+    value: 'Full-stack intern at NayakLabs, contributing to the frontend of most of its products.',
   },
 ] as const
 

@@ -34,7 +34,7 @@ export function GlobeStage({ onControllerReady, onModeChange, onFrameSync }: Glo
         const shiftPx = state.offsetXFraction * (mount.clientWidth || window.innerWidth)
         ringRef.current.style.transform = `translate(-50%, -50%) translateX(${shiftPx}px) scale(${state.radiusPx / 400})`
         // Reticle gently fades out cleanly once aperture expands so no ghost pill sits over Subject Briefing
-        const invFade = state.aperture.active ? 0 : 1
+        const invFade = state.aperture.active || state.signal ? 0 : 1
         ringRef.current.style.opacity = String(
           Math.max(0, Math.min(1, Math.max(0, (state.reveal - 0.58) / 0.42) * state.opacity * invFade)),
         )

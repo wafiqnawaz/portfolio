@@ -21,6 +21,9 @@ export interface ApertureRect {
 }
 
 export interface GlobeState {
+  /** Projected CSS x/y, diameter and coverage indexed by the original Earth vertices. */
+  signal?: Float32Array | null
+  gridOpacity?: number
   liquid?: { time: number; amplitude: number; visibility: number }
 
   lonDeg: number
@@ -53,6 +56,10 @@ export interface GlobeController {
 const VERTEX_SHADER = /* glsl */ `
   ${surfaceGLSL}
   attribute float aCoast;
+  attribute vec4 aSignal;
+  uniform vec2 uViewport;
+  uniform bool uSignal;
+  varying float vCoverage;
   varying float vOrder;
   uniform float uPixelRatio;
   uniform float uBaseSize;
@@ -62,6 +69,17 @@ const VERTEX_SHADER = /* glsl */ `
   varying float vCoast;
 
   void main() {
+    vCoverage = 0.;
+    if (uSignal) {
+      vec2 ndc = aSignal.xy / uViewport * 2. - 1.;
+      gl_Position = vec4(ndc.x, -ndc.y, 0., 1.);
+      gl_PointSize = max(1., aSignal.z * uPixelRatio);
+      vCoverage = aSignal.w;
+      vOrder = 0.;
+      vFacing = 1.;
+      vCoast = 0.;
+      return;
+    }
     vec3 norm;
     vec3 p=surface(position,norm);
     vec4 worldPos = modelMatrix * vec4(p, 1.0);
@@ -91,6 +109,8 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uApertureActive;
   uniform float uReveal;
   uniform float uOpacity;
+  uniform bool uSignal;
+  varying float vCoverage;
   varying float vFacing;
   varying float vCoast;
 
@@ -109,6 +129,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     float horizonFade = smoothstep(0.015, 0.14, vFacing);
     float develop = smoothstep(vOrder-.14,vOrder+.14,uReveal*1.36-.18);
     float alpha = disc * brightness * horizonFade * develop * uOpacity;
+    if (uSignal) alpha = disc * vCoverage * uOpacity;
     if (alpha < 0.015) discard;
 
     // Pixel-exact color inversion strictly inside the expanding white geometric aperture
@@ -290,6 +311,10 @@ export function createWebGLGlobe(
   pointGeo.setAttribute('position', new THREE.BufferAttribute(pointsData.positions, 3))
   pointGeo.setAttribute('aCoast', new THREE.BufferAttribute(pointsData.isCoast, 1))
 
+  const signal = new THREE.BufferAttribute(new Float32Array(pointsData.count * 4), 4)
+    .setUsage(THREE.DynamicDrawUsage)
+  pointGeo.setAttribute('aSignal', signal)
+
   const pointMat = new THREE.ShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
@@ -303,6 +328,8 @@ export function createWebGLGlobe(
       uApertureActive: { value: 0 },
       ...glass.shared,
       uPixelRatio: { value: dpr },
+      uSignal: { value: false },
+      uViewport: { value: new THREE.Vector2(width, height) },
       uBaseSize: {
         value: compact ? GLOBE_VISUAL_CONFIG.mobileDotSizePx : GLOBE_VISUAL_CONFIG.desktopDotSizePx,
       },
@@ -410,10 +437,16 @@ export function createWebGLGlobe(
 
     const rev = Math.max(0, Math.min(1, state.reveal))
     const op = Math.max(0, Math.min(1, state.opacity))
+    pointMat.uniforms.uSignal.value = !!state.signal
+    pointMat.uniforms.uViewport.value.set(width, height)
+    if (state.signal) {
+      signal.array.set(state.signal)
+      signal.needsUpdate = true
+    }
     pointMat.uniforms.uReveal.value = rev
     pointMat.uniforms.uOpacity.value = op
     // Slightly firmer dark graticule legibility when inverted at low opacity over Snow White
-    const gratBoost = state.aperture.active ? 1.25 : THREE.MathUtils.smoothstep(rev, 0.68, 1)
+    const gratBoost = (state.gridOpacity ?? 1) * (state.aperture.active ? 1.25 : THREE.MathUtils.smoothstep(rev, 0.68, 1))
     gridMat.uniforms.uAlpha.value = Math.min(
       0.45,
       GLOBE_VISUAL_CONFIG.graticuleOpacity * rev * op * gratBoost,
@@ -490,6 +523,8 @@ export function createWebGLGlobe(
   return {
     mode: 'webgl',
     setState(partial) {
+      if (partial.signal !== undefined) state.signal = partial.signal
+      if (partial.gridOpacity !== undefined) state.gridOpacity = partial.gridOpacity
       if (partial.liquid) state.liquid = partial.liquid
       if (partial.lonDeg !== undefined) state.lonDeg = partial.lonDeg
       if (partial.latDeg !== undefined) state.latDeg = partial.latDeg

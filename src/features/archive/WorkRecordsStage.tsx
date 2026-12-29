@@ -2,9 +2,11 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { ARCHIVE_FILES as files } from '../../config/content'
 import { RECORDS_SCROLL_CONFIG } from '../../config/briefing'
 import { cursor, layout, art } from './DepthCarousel'
+import { smooth, type WorkFocus } from '../globe/signal'
+import { seg } from '../opening/motion'
 
 export interface WorkRecordsHandle {
-  applyProgress: (p: number, exit: number) => number
+  applyProgress: (p: number, exit: number, focus: WorkFocus) => number
 }
 type Props = { onSelectRecord: (i: number) => void; reducedMotion: boolean }
 export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function WorkRecordsStage(
@@ -17,24 +19,32 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
   const [enabled, setEnabled] = useState(false)
   const index = useRef(0)
   useImperativeHandle(ref, () => ({
-    applyProgress(p, exit) {
+    applyProgress(p, exit, focus) {
       const root = stage.current!
-      const open = reducedMotion ? Number(p > 0.06) : Math.min(1, p / 0.12)
+      const open = focus.approach
       const show = open > 0 && exit < 1
       root.style.visibility = show ? 'visible' : 'hidden'
-      setEnabled(open > 0.9 && exit < 0.1)
+      setEnabled(open === 1 && exit < 0.1)
       if (p > 0) setLoad(true)
       if (show) {
         const pos = reducedMotion ? Math.round(cursor(p)) : cursor(p)
         index.current = Math.round(pos)
         setActive(index.current)
-        root.style.clipPath =
-          open === 1 ? 'none' : `ellipse(${open * 115}% ${open ** 1.5 * 110}% at 70% 48%)`
-        root.style.transform = `rotate(${(1 - open) * -9}deg) scaleY(${1 - exit * 0.965})`
+        // Track the red point inside the existing ReMi print as it grows
+        // from the last orbit. Bring the text in only after the image opens.
+        const ink = reducedMotion ? 1 : smooth(seg(p, 0.133, 0.18))
+        root.style.opacity = String(smooth(seg(open, 0, 0.68)))
+        root.style.transform = exit ? `scaleY(${1 - exit * 0.965})` : 'none'
+        const depth = root.querySelector<HTMLElement>('.depth')!
+        depth.style.transformOrigin = `calc(55% + ${focus.width * 0.156}px) calc(47% - ${focus.width * 0.36 / 1.6}px)`
+        depth.style.transform = open === 1 ? 'none' :
+          `translate(${(open - 1) * focus.width * 0.156}px, ${(1 - open) * focus.width * 0.36 / 1.6}px) scale(${0.23 + 0.77 * open})`
+        root.style.clipPath = open === 1 ? 'none' :
+          `circle(${2 + open * 94}vmax at ${focus.x}px ${focus.y}px)`
         root.querySelectorAll<HTMLElement>('.print').forEach((el, i) => layout(el, i, pos))
         root.style.setProperty(
           '--ink',
-          String(Math.max(0, 1 - 1.99 * Math.abs(pos - index.current)) * (1 - exit)),
+          String(ink * Math.max(0, 1 - 1.99 * Math.abs(pos - index.current)) * (1 - exit)),
         )
       }
       return index.current
