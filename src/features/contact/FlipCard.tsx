@@ -2,7 +2,7 @@
 // MIT + Commons Clause (public/REACT-BITS-LICENSE.txt). Native button and GSAP replace Motion.
 import { useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { CONTACTS } from '../../config/content'
+import { CONTACT_COPY, CONTACTS, SITE_IDENTITY } from '../../config/content'
 
 export function FlipCard({ reduce }: { reduce: boolean }) {
   const [shown, setShown] = useState(false)
@@ -74,11 +74,11 @@ export function FlipCard({ reduce }: { reduce: boolean }) {
                 />
               ))}
             </svg>
-            <strong>WAFIQ</strong>
+            <strong>{SITE_IDENTITY.name}</strong>
             <span>
-              Building for the web.
+              {CONTACT_COPY.cardFrontLine1}
               <br />
-              Studying cybersecurity.
+              {CONTACT_COPY.cardFrontLine2}
             </span>
             <small>FLIP ↻</small>
           </span>
@@ -89,6 +89,10 @@ export function FlipCard({ reduce }: { reduce: boolean }) {
                 {c.value}
               </span>
             ))}
+            <span className="card-signature">
+              <strong>{CONTACT_COPY.cardBackStatus}</strong>
+              <small>{CONTACT_COPY.cardBackNote}</small>
+            </span>
           </span>
         </span>
       </button>

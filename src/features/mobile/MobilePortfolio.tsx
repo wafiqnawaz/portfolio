@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { collections, sampleMode } from '../../config/archive'
-import { FEATURED_WORK as entry, CONTACTS, FACTS, SUBJECT } from '../../config/content'
+import { ARCHIVE_COPY, collections, sampleMode } from '../../config/archive'
+import {
+  CONTACT_COPY,
+  CONTACTS,
+  FACTS,
+  FEATURED_WORK as entry,
+  HOME_COPY,
+  SITE_IDENTITY,
+  SUBJECT,
+} from '../../config/content'
 import { INTEREST_IMAGES, SIDE_QUESTS_COPY } from '../../config/interests'
+import { PRIMARY_PROJECT } from '../../config/projects'
 import smallPortrait from '../../assets/portrait-small.webp'
 import '../../styles/mobile.css'
 
@@ -86,10 +95,15 @@ export function MobilePortfolio() {
                   <span>{SUBJECT.base.toUpperCase()}</span>
                 </div>
                 <h1 id="m-heading-name" className="m-name">
-                  {SUBJECT.name}
+                  {SITE_IDENTITY.name}
                 </h1>
-                <p className="m-role">{SUBJECT.role}</p>
-                <p className="m-intro">{SUBJECT.intro}</p>
+                <p className="m-role">
+                  {HOME_COPY.headlineLine1}
+                  <br />
+                  {HOME_COPY.headlineLine2}
+                </p>
+                <p className="m-intro">{HOME_COPY.supporting}</p>
+                <p className="m-identity-line">{HOME_COPY.identity}</p>
               </div>
 
               <div className="m-portrait-wrap">
@@ -104,14 +118,19 @@ export function MobilePortfolio() {
             </div>
           </section>
 
-          {/* 02 — Background: Education & NayakLabs Internship */}
+          {/* 02 — Background: About, Education & NayakLabs Internship */}
           <section id="background" className="m-section" aria-labelledby="m-head-bg">
             <div className="m-section-head">
               <h2 id="m-head-bg" className="m-section-label">
-                BACKGROUND
+                ABOUT
               </h2>
               <span className="m-section-index">02</span>
             </div>
+
+            <p className="m-lead-line">
+              {SUBJECT.leadLine1} {SUBJECT.leadLine2}
+            </p>
+            <p className="m-about-intro">{SUBJECT.intro}</p>
 
             <dl className="m-facts">
               {FACTS.map((fact) => (
@@ -133,6 +152,11 @@ export function MobilePortfolio() {
               <span className="m-section-index">03</span>
             </div>
 
+            <p className="m-work-headline">
+              {entry.headlineLine1}
+              <br />
+              {entry.headlineLine2}
+            </p>
             <div className="m-work-list">
               <details className="m-work-item">
                 <summary className="m-work-summary">
@@ -148,18 +172,44 @@ export function MobilePortfolio() {
                   </span>
                 </summary>
                 <div className="m-work-body">
+                  <figure className="m-work-figure">
+                    <img
+                      src={PRIMARY_PROJECT.views[0].src}
+                      width={PRIMARY_PROJECT.views[0].width}
+                      height={PRIMARY_PROJECT.views[0].height}
+                      loading="lazy"
+                      decoding="async"
+                      alt={PRIMARY_PROJECT.views[0].alt}
+                    />
+                    <figcaption>{PRIMARY_PROJECT.datasetNote}</figcaption>
+                  </figure>
                   <p className="m-work-summary-text">{entry.overview}</p>
+                  <p className="m-work-tech-text">{entry.technical}</p>
                   {entry.question && <p className="m-work-detail-text">{entry.question}</p>}
-                  {entry.link && (
-                    <a
-                      className="m-work-link"
-                      href={entry.link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {entry.link.label} ↗
-                    </a>
-                  )}
+                  <div className="m-work-links">
+                    {entry.demoLink && (
+                      <a
+                        className="m-work-link m-work-link-primary"
+                        href={entry.demoLink.url}
+                        aria-label={entry.demoLink.ariaLabel}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {entry.demoLink.label} ↗
+                      </a>
+                    )}
+                    {entry.link && (
+                      <a
+                        className="m-work-link"
+                        href={entry.link.url}
+                        aria-label={entry.link.ariaLabel}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {entry.link.label} ↗
+                      </a>
+                    )}
+                  </div>
                 </div>
               </details>
             </div>
@@ -170,7 +220,12 @@ export function MobilePortfolio() {
               <h2 id="m-head-archive" className="m-section-label">THE ARCHIVE</h2>
               <span className="m-section-index">04</span>
             </div>
-            <p className="m-archive-title">DON’T TAKE MY<br />WORD FOR IT.</p>
+            <p className="m-archive-title">
+              {ARCHIVE_COPY.headlineLine1}
+              <br />
+              {ARCHIVE_COPY.headlineLine2}
+            </p>
+            <p className="m-supporting">{ARCHIVE_COPY.supporting}</p>
             {sampleMode && <p className="m-sample">Sample mode · Demonstration only</p>}
             {collections.map((group, i) => (
               <details key={group.id} className="m-work-item">
@@ -182,7 +237,7 @@ export function MobilePortfolio() {
                   </span>
                   <span aria-hidden="true" className="m-work-toggle">+</span>
                 </summary>
-                {!group.files.length && <p>No public records yet.</p>}
+                {!group.files.length && <p>{ARCHIVE_COPY.empty}</p>}
                 {group.files.map(file => (
                   <article key={file.id} className="m-file">
                     <h3>{file.title}</h3>
@@ -207,6 +262,12 @@ export function MobilePortfolio() {
                 <span className="m-section-index">05</span>
               </div>
 
+              <p className="m-sub-headline">
+                {SIDE_QUESTS_COPY.headlineLine1}
+                <br />
+                {SIDE_QUESTS_COPY.headlineLine2}
+              </p>
+              <p className="m-supporting">{SIDE_QUESTS_COPY.supporting}</p>
               <span className="m-caption">{SIDE_QUESTS_COPY.placeholderFlag} · Tap a photograph to read</span>
               <div className="m-sidequests">
                 {INTEREST_IMAGES.map((item) => (
@@ -240,6 +301,13 @@ export function MobilePortfolio() {
                 <span className="m-section-index">06</span>
               </div>
 
+              <p className="m-sub-headline">
+                {CONTACT_COPY.headlineLine1}
+                <br />
+                {CONTACT_COPY.headlineLine2}
+              </p>
+              <p className="m-supporting">{CONTACT_COPY.supporting}</p>
+
               <div className="m-contacts">
                 {CONTACTS.map((item) => (
                   <div className="m-contact-row" key={item.id}>
@@ -268,7 +336,9 @@ export function MobilePortfolio() {
         </p>
 
         <footer className="m-footer">
-          <span>WAFIQ · AN UNFINISHED PROFILE</span>
+          <span>
+            {SITE_IDENTITY.name} · {SITE_IDENTITY.subtitle}
+          </span>
           <span>{SUBJECT.base.toUpperCase()}</span>
         </footer>
       </div>

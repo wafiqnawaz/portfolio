@@ -180,12 +180,13 @@ html {
   z-index: 40;
   pointer-events: none;
 }
-.top-rail,
-.bottom-rail {
+.top-rail {
   position: absolute;
   z-index: 26;
+  top: 4vh;
   left: 5%;
   right: 5%;
+  height: 44px;
   color: var(--hud-fg);
   font: 500 16px var(--font-mono);
   letter-spacing: 0.08em;
@@ -194,29 +195,9 @@ html {
   justify-content: space-between;
   pointer-events: none;
 }
-.top-rail {
-  top: 4vh;
-  height: 44px;
-}
-.top-rail button,
-.bottom-rail button {
+.top-rail button {
   pointer-events: auto;
   min-height: 44px;
-}
-.bottom-rail {
-  bottom: 4vh;
-  height: 48px;
-}
-.bottom-progress-track {
-  width: 14vw;
-  height: 2px;
-  background: var(--hud-rule);
-}
-.bottom-progress-fill {
-  height: 100%;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
 }
 .globe-parallax-layer {
   position: absolute;
@@ -544,9 +525,21 @@ html {
   width: max-content;
 }
 .hero-copy p {
-  margin: 3.2vh 0 0;
-  font: 400 clamp(18px, 1.58vw, 26px)/1.4 var(--font-sans);
+  margin: 0;
   color: var(--ink-primary);
+}
+.hero-copy .hero-lead {
+  margin-top: 3vh;
+  max-width: 38ch;
+  font: 400 clamp(18px, 1.52vw, 25px)/1.36 var(--font-sans);
+  text-shadow: 0 1px 14px rgba(2, 3, 4, 0.85);
+}
+.hero-copy .hero-identity {
+  margin-top: 1.4vh;
+  font: 500 clamp(14px, 0.98vw, 15px)/1.4 var(--font-mono);
+  letter-spacing: 0.03em;
+  color: var(--ink-secondary);
+  text-shadow: 0 1px 12px rgba(2, 3, 4, 0.9);
 }
 .hero-overlay {
   display: flex;
@@ -554,8 +547,8 @@ html {
   justify-content: center;
 }
 .hero-title {
-  font: 800 clamp(4.5rem, min(13.1vw, 22vh), 14rem)/0.84 var(--font-display);
-  letter-spacing: -0.012em;
+  font: 800 clamp(3.6rem, min(10.6vw, 19.5vh), 11.4rem)/0.85 var(--font-display);
+  letter-spacing: -0.015em;
   margin: 0 0 0 -0.025em;
 }
 .hero-title > span {
@@ -627,10 +620,7 @@ html {
   outline-offset: 5px;
 }
 
-.bottom-rail[hidden] {
-  display: none;
-}
-[data-iris-travel] :is(.top-rail, .bottom-rail, .viewport-frame) {
+[data-iris-travel] :is(.top-rail, .viewport-frame) {
   mix-blend-mode: difference;
   color: var(--snow-white);
 }
@@ -665,4 +655,106 @@ html {
   opacity: 0;
   z-index: 10;
   pointer-events: none;
+}
+
+/* Transition 01 only: optical frame adopting ReMi specimen geometry (About -> Work) */
+.aw-optical-plane {
+  position: absolute;
+  display: none;
+  opacity: 0;
+  z-index: 13;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  border: 1px solid rgba(238, 244, 248, 0.30);
+  box-shadow: inset 0 0 0 1px rgba(2, 3, 4, 0.25);
+  will-change: transform, opacity;
+}
+.aw-tick {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--snow-white);
+  border-style: solid;
+}
+.aw-tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.aw-tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+.aw-bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+.aw-br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+/* Transition 03 only: directional frosted column planes aligned to Archive binders */
+.frosted-veil {
+  position: absolute;
+  inset: 0;
+  display: none;
+  z-index: 13;
+  pointer-events: none;
+}
+.frost-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  mask-image:
+    linear-gradient(to right, transparent, black 18px, black calc(100% - 18px), transparent),
+    linear-gradient(transparent, black 18px, black calc(100% - 18px), transparent);
+  mask-composite: intersect;
+  background:
+    linear-gradient(116deg, transparent calc(var(--glint) - 9%), #ffffff80 var(--glint), transparent calc(var(--glint) + 12%)),
+    linear-gradient(165deg, #eef4f83b, #b5c6d24d 88%, #ffffffa6);
+  backdrop-filter: blur(4px);
+  will-change: transform, opacity;
+}
+
+/* Transition 04 only: shared print turning into the Contact FlipCard */
+.last-print-bridge {
+  position: fixed;
+  display: none;
+  z-index: 15;
+  pointer-events: none;
+  perspective: 1150px;
+  container-type: inline-size;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.last-print-rotor {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.last-print-rotor::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -1.2px;
+  width: 2.4px;
+  transform: rotateY(90deg);
+  background: var(--snow-white);
+  opacity: var(--edge-catch);
+  box-shadow: 0 0 8px #eef4f877;
+}
+.last-print-front {
+  box-shadow: 0 22px 44px rgba(2,3,4,var(--print-shadow, 0));
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  filter: brightness(var(--print-light, 1));
+  border-radius: var(--bridge-radius, 0);
+  overflow: hidden;
+}
+.last-print-front::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: var(--edge-catch, 0);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.52) 0%, transparent 18%, transparent 82%, rgba(255, 255, 255, 0.44) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.62);
+}
+.last-print-front img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

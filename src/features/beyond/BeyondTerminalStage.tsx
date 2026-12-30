@@ -19,8 +19,26 @@ import {
   type SlotSnapshot,
 } from './infiniteGallery'
 
+import { smooth } from '../globe/signal'
+import { mix, seg } from '../opening/motion'
+
+export interface LastPrintAnchor {
+  image: InterestImage
+  slotIndex: number
+  left: number
+  top: number
+  width: number
+  height: number
+  rotX: number
+  rotY: number
+  tz: number
+  scale: number
+}
+
 export interface BeyondTerminalHandle {
-  applyProgress: (p: number, close?: number) => void
+  applyTransition: (ai: number, ic: number, reduced: boolean) => void
+  getLastPrintAnchor: () => LastPrintAnchor | null
+  setBridgeActive: (slotIndex: number | null) => void
   pause: () => void
   isExpanded: () => boolean
 }
@@ -59,6 +77,7 @@ export const BeyondTerminalStage = forwardRef<
   const rootRef = useRef<HTMLElement>(null)
   const wallRef = useRef<HTMLDivElement>(null)
   const tileRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const bandRefs = useRef<(HTMLDivElement | null)[]>([])
   const veilRef = useRef<HTMLDivElement>(null)
   const flightRef = useRef<HTMLDivElement>(null)
   const storyRef = useRef<HTMLDivElement>(null)
@@ -73,6 +92,8 @@ export const BeyondTerminalStage = forwardRef<
   const expandedRef = useRef<ExpandedState | null>(null)
   const shownRef = useRef(false)
   const loadedRef = useRef(false)
+  const transitionFrozenRef = useRef(false)
+  const anchorSlotRef = useRef<number | null>(null)
 
   const [loaded, setLoaded] = useState(false)
   const [shown, setShown] = useState(false)
@@ -341,7 +362,7 @@ export const BeyondTerminalStage = forwardRef<
   useLayoutEffect(() => {
     const api = galleryRef.current
     if (!api) return
-    api.setLayout(layout, tileRefs.current)
+    api.setLayout(layout, tileRefs.current, bandRefs.current)
   }, [layout])
 
   useLayoutEffect(() => {
@@ -379,16 +400,28 @@ export const BeyondTerminalStage = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      applyProgress(p: number, close = 0) {
+      applyTransition(aiRaw: number, icRaw: number, reduced: boolean) {
         const stage = rootRef.current!
-        if (p > 0 && !loadedRef.current) {
+        const ai = reduced ? Number(aiRaw >= 0.5) : aiRaw
+        const ic = reduced ? Number(icRaw >= 0.5) : icRaw
+        if (ai > 0 && !loadedRef.current) {
           loadedRef.current = true
           setLoaded(true)
         }
-        const entry = reducedMotion ? Number(p >= CFG.entryStart)
-          : Math.min(1, Math.max(0, (p - CFG.entryStart) / (CFG.entryEnd - CFG.entryStart)))
-        const visible = entry > 0 && close < 1
-        const interactive = entry === 1 && close === 0
+        const visible = ai > 0.18 && ic < 0.56
+        const interactive = ai >= 0.98 && ic === 0
+
+        // Freeze gallery panning deterministically while turning into Contact (without mutating camera).
+        if (ic > 0 && !transitionFrozenRef.current) {
+          transitionFrozenRef.current = true
+          galleryRef.current?.freeze()
+        } else if (ic === 0 && transitionFrozenRef.current) {
+          transitionFrozenRef.current = false
+          anchorSlotRef.current = null
+          galleryRef.current?.setHiddenSlot(null)
+          if (!expandedRef.current) galleryRef.current?.unfreeze()
+        }
+
         if (shownRef.current !== interactive) {
           shownRef.current = interactive
           galleryRef.current?.setActive(interactive)
@@ -396,31 +429,75 @@ export const BeyondTerminalStage = forwardRef<
           setShown(interactive)
         }
 
-        // A child can override visibility:hidden. Remove the entire paint
-        // tree at either boundary, even on a direct jump past the transition.
         const style = stage.style
         if (!visible && style.display === 'none') return
         stage.inert = !interactive
         style.display = visible ? 'block' : 'none'
         style.visibility = visible ? 'visible' : 'hidden'
         style.pointerEvents = interactive ? 'auto' : 'none'
-        style.zIndex = !visible ? '0' : close ? '13' : '10'
-        const develop = entry * entry * (3 - 2 * entry)
-        style.opacity = visible ? '1' : '0'
-        const aperture = develop * (1 - close)
-        style.clipPath = visible && aperture < 1
-          ? `circle(${aperture * Math.hypot(stage.clientWidth, stage.clientHeight) / 2}px at 50% 50%)`
-          : 'none'
-        style.setProperty('--depth-in', String(1 - develop))
-        style.setProperty('--eclipse', String(close))
+        style.clipPath = 'none'
+        style.zIndex = !visible ? '0' : ic > 0 ? '11' : '12'
+
+        // Lift the glass off a single, sharp wall. Its camera transform remains
+        // owned by infiniteGallery, even while individual prints recede in Z.
+        const enterT = smooth(seg(ai, 0.18, 0.92))
+        const dark = smooth(seg(ic, 0.14, 0.40))
+        const leave = smooth(seg(ic, 0, 0.40))
+        style.opacity = '1'
+        style.backgroundColor = `rgba(238,244,248,${1 - dark})`
+        const wall = wallRef.current
+        if (wall && !expandedRef.current) {
+          wall.style.transform = enterT === 1 ? 'none' : `scale(${mix(0.95, 1, enterT)})`
+          wall.style.opacity = '1'
+          wall.style.filter = 'none'
+          tileRefs.current.forEach((tile, i) => {
+            if (!tile) return
+            const offset = (i % 5) * 0.028
+            const depth = smooth(seg(ic, offset, 0.40 + offset))
+            tile.style.translate = ic ? `0 0 ${-depth * 780}px` : ''
+            tile.style.setProperty('--print-alpha', String(1 - smooth(seg(ic, 0.16 + offset, 0.44 + offset))))
+          })
+        }
+        style.setProperty('--band-alpha', String(smooth(seg(ai, 0.44, 0.92)) * (1 - leave)))
+        style.setProperty('--band-depth', `${-leave * 780}px`)
+      },
+      getLastPrintAnchor() {
+        const api = galleryRef.current
+        if (!api) return null
+        let snap = anchorSlotRef.current !== null ? api.getSnapshot(anchorSlotRef.current) : null
+        if (!snap) {
+          snap = api.pickAnchorSlot()
+          if (snap) anchorSlotRef.current = snap.slotIndex
+        }
+        if (!snap) return null
+        const image = INTEREST_IMAGES[snap.imageIndex]
+        if (!image) return null
+        return {
+          image,
+          slotIndex: snap.slotIndex,
+          left: snap.left,
+          top: snap.top,
+          width: snap.width,
+          height: snap.height,
+          rotX: snap.rotX,
+          rotY: snap.rotY,
+          tz: snap.tz,
+          scale: snap.scale,
+        }
+      },
+      setBridgeActive(slotIndex) {
+        galleryRef.current?.setHiddenSlot(slotIndex)
       },
       pause() {
+        transitionFrozenRef.current = false
+        anchorSlotRef.current = null
+        galleryRef.current?.setHiddenSlot(null)
         galleryRef.current?.setActive(false)
         if (expandedRef.current) finishCloseImmediate()
       },
       isExpanded: () => Boolean(expandedRef.current),
     }),
-    [finishCloseImmediate, reducedMotion],
+    [finishCloseImmediate],
   )
 
   // Ensure flight timeline is cleaned up on unmount.
@@ -445,7 +522,7 @@ export const BeyondTerminalStage = forwardRef<
     <section
       ref={rootRef}
       className="beyond"
-      aria-label="Side Quests — Beyond the Terminal"
+      aria-label={`${SIDE_QUESTS_COPY.headlineLine1} ${SIDE_QUESTS_COPY.headlineLine2} — ${SIDE_QUESTS_COPY.supporting}`}
       inert={!shown}
       aria-hidden={!shown}
       data-expanded={isExpanded ? 'true' : 'false'}
@@ -507,10 +584,34 @@ export const BeyondTerminalStage = forwardRef<
             </button>
           )
         })}
-      </div>
-
-      <div className="sq-edge-bottom" aria-hidden="true">
-        <p className="sq-instruction">{SIDE_QUESTS_COPY.instruction}</p>
+        {layout.bands.map((band) => (
+          <div
+            key={`band-${band.col}-${band.row}`}
+            ref={(el) => {
+              bandRefs.current[band.bandIndex] = el
+            }}
+            className={`sq-band sq-band-${band.kind}`}
+            aria-hidden="true"
+            style={{
+              width: `${band.width}px`,
+              height: `${band.height}px`,
+            }}
+          >
+            {band.kind === 'hero' ? (
+              <>
+                <span className="sq-band-title">
+                  {SIDE_QUESTS_COPY.headlineLine1}
+                  <br />
+                  {SIDE_QUESTS_COPY.headlineLine2}
+                </span>
+                <span className="sq-band-sub">{SIDE_QUESTS_COPY.supporting}</span>
+                <span className="sq-band-hint">{SIDE_QUESTS_COPY.instruction}</span>
+              </>
+            ) : (
+              <span className="sq-band-hint">{SIDE_QUESTS_COPY.instruction}</span>
+            )}
+          </div>
+        ))}
       </div>
 
       {expanded && (

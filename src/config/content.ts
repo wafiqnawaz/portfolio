@@ -20,13 +20,27 @@ export interface ContactEntry {
   readonly href?: string
 }
 
+export const SITE_IDENTITY = {
+  name: 'WAFIQ',
+  subtitle: 'AN UNFINISHED PROFILE',
+} as const
+
+export const HOME_COPY = {
+  headlineLine1: 'THE SITUATION',
+  headlineLine2: 'ESCALATED.',
+  supporting: 'It started with a computer. Now there’s a portfolio.',
+  identity: 'Cybersecurity student · Full-stack intern · Unsupervised curiosity.',
+  ctaLabel: 'LOOK CLOSER',
+  ctaAriaLabel: 'Look closer — continue to About Wafiq',
+} as const
+
 export const SUBJECT = {
   name: 'WAFIQ',
   role: 'CYBERSECURITY STUDENT',
-  leadLine1: 'Curiosity is a terrible habit.',
-  leadLine2: 'Fortunately, it’s useful.',
+  leadLine1: 'APPARENTLY,',
+  leadLine2: 'THIS IS ME.',
   intro:
-    'I study cybersecurity, build for the web, and spend a little too much time figuring out how things work.',
+    'I have an unfortunate tendency to turn simple questions into unnecessarily complicated projects. Currently pursuing a degree in cybersecurity, supposedly with a plan.',
   base: 'Bengaluru, India',
   regionCoords: '79°E / 22°N',
   desktopHint: 'For the full interactive experience, open on a laptop or desktop.',
@@ -54,16 +68,36 @@ export const FACTS: readonly FactEntry[] = [
 ] as const
 
 export const FEATURED_WORK = {
+  headlineLine1: 'IT WAS SUPPOSED',
+  headlineLine2: 'TO BE SIMPLE.',
   title: 'REMI / RETAILMIND',
   type: 'PROJECT',
   status: 'EXPERIMENT',
   overview:
-    'RetailMind explores demand forecasting, product clustering and a conversational assistant for retailers using AI.',
-  question: 'How can smaller retailers make better decisions with their own data?',
+    'ReMi started with a fairly reasonable question: can small retailers make sense of their own data? Naturally, machine learning got involved.',
+  technical: 'Demand forecasting, product clustering and a conversational AI advisor.',
+  question: 'Can sophisticated analytics feel simple enough for a small business?',
   link: {
-    label: 'GITHUB REPOSITORY',
+    label: 'INSPECT THE EVIDENCE',
+    ariaLabel: 'Inspect the evidence — REMI / RetailMind repository on GitHub',
     url: 'https://github.com/wafiqnawaz/retailmind',
   },
+  demoLink: {
+    label: 'VIEW LIVE DEMO',
+    ariaLabel: 'View live demo — REMI / RetailMind public no-signup demo',
+    url: 'https://retailmind-six.vercel.app/',
+  },
+} as const
+
+export const CONTACT_COPY = {
+  headlineLine1: 'FURTHER INVESTIGATION',
+  headlineLine2: 'IS WELCOME.',
+  supporting:
+    'For interesting projects, questionable ideas and reasonably professional conversations.',
+  cardFrontLine1: 'Building for the web.',
+  cardFrontLine2: 'Studying cybersecurity.',
+  cardBackStatus: 'CASE STATUS: UNRESOLVED.',
+  cardBackNote: 'Lore accurate. Canonically unnecessary.',
 } as const
 
 export const CONTACTS: readonly ContactEntry[] = [

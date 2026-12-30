@@ -85,23 +85,35 @@ export const SUBJECT_SCROLL_CONFIG = {
 } as const
 
 export const RECORDS_SCROLL_CONFIG = {
-  /** Desktop scroll distance reserved for Milestone 03 Work Records (vh). */
+  /** Legacy reference span keeping About -> Work (0..68.4vh) byte-identical. */
   scrollSegmentVh: 360,
-  // Keep ReMi's original 68.4vh approach. The remaining travel includes the archive.
   workHold: 0.19,
-  archiveStart: 0.36,
-  archiveReady: 0.56,
-  archiveHold: 0.74,
+  archiveStart: 0.3567,
+  archiveReady: 0.5289,
+  archiveHold: 0.6361,
+} as const
+
+/**
+ * Single source of truth for V3.4 continuous chapter transitions (vh along scroll track).
+ * M02 (0–145vh) and About -> Work (145–213.4vh) remain byte-identical to V3.2.1.
+ */
+export const TIMELINE_VH = {
+  aboutStart: 145,
+  workSettled: 213.4, // 145 + 68.4
+  workHoldEnd: 273.4, // 60.0vh settled Work hold
+  workToArchiveEnd: 335.4, // 62.0vh Work -> Archive material transformation
+  archiveHoldEnd: 413.4, // 78.0vh settled Archive hold
+  archiveToInterestsEnd: 445.4, // 32.0vh Archive -> Interests frosted traversal
+  interestsHoldEnd: 521.4, // 76.0vh settled Interests hold
+  interestsToContactEnd: 555.4, // 34.0vh Interests -> Contact last print turn
+  total: 610, // 54.6vh settled Contact hold
 } as const
 
 export const BEYOND_SCROLL_CONFIG = {
-  /**
-   * Desktop scroll distance reserved for Milestone 04 Side Quests (vh).
-   * Entry/gate completes at 0.20 (19vh); settled exploration hold spans 0.20–1.00 (76vh).
-   */
-  scrollSegmentVh: 95,
-  entryStart: .10,
-  entryEnd: .20,
+  /** Desktop scroll distance reserved for settled Milestone 04 Side Quests (vh). */
+  scrollSegmentVh: 76,
+  entryStart: 0,
+  entryEnd: 1,
   tileWidthAt1440: 422,
   gapPx: 24,
   edgeBend: .34,
@@ -116,4 +128,4 @@ export const BEYOND_SCROLL_CONFIG = {
   textRevealDurationMs: 280,
 } as const
 
-export const CONTACT_VH = 110
+export const CONTACT_VH = 54.6

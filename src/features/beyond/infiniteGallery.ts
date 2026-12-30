@@ -2,8 +2,9 @@
  * Infinite 2D toroidal photo wall layout & physics engine.
  * Pure TypeScript + DOM transforms (zero WebGL contexts, zero external physics deps).
  *
- * Each period includes the ten prints once. The pooled neighbours cover
- * both wrap seams. Input and velocity sleep offstage and during a flight.
+ * Each period includes the ten prints once plus deliberate world-space
+ * typographic bands that move and wrap identically with the photographs.
+ * Input and velocity sleep offstage and during a flight.
  */
 
 import { BEYOND_SCROLL_CONFIG as CFG } from '../../config/briefing'
@@ -11,6 +12,7 @@ import type { InterestImage } from '../../config/interests'
 
 export interface SlotSpec {
   slotIndex: number
+  kind: 'image'
   imageIndex: number
   image: InterestImage
   col: number
@@ -21,6 +23,18 @@ export interface SlotSpec {
   height: number
   colPeriodH: number
   isPrimary: boolean
+}
+
+export interface TextBandSpec {
+  bandIndex: number
+  kind: 'hero' | 'note'
+  col: number
+  row: number
+  baseX: number
+  baseY: number
+  width: number
+  height: number
+  colPeriodH: number
 }
 
 export interface TileTransform {
@@ -59,6 +73,7 @@ export interface GalleryLayout {
   avgColH: number
   maxTileH: number
   slots: SlotSpec[]
+  bands: TextBandSpec[]
 }
 
 /** Build a balanced repeating layout directly from the manifest's natural dimensions. */
@@ -70,54 +85,104 @@ export function buildGalleryLayout(
   const gap = CFG.gapPx
   const tileW = Math.round(vw * CFG.tileWidthAt1440 / 1440)
   const pitchX = Math.max(tileW + gap, Math.round(vw * .34))
-  // Two pairs of upright prints alternate with wider, staggered groups.
-  // Keep each photograph in one lane so independent Y wraps cannot bring
-  // a duplicate into an adjacent lane.
-  const columns = images.length === 10
-    ? [[1, 7, 3], [4, 0], [9, 5, 2], [8, 6]]
-    : Array.from({ length: 4 }, (_, c) => images.flatMap((_, i) => i % 4 === c ? [i] : []))
-  const scales = [.90, .84, .81, 1, 1, .92, .98, .99, .90, 1.03]
+  // 4 lanes: photographs extend past all viewport edges with deliberate
+  // typographic bands seated directly inside the middle lane's negative space
+  // and echoed quietly in the off-center flanking lane across the wrap.
+  type Entry = { kind: 'image'; imageIndex: number } | { kind: 'text'; variant: 'hero' | 'note' }
+  const columns: Entry[][] = images.length === 10
+    ? [
+        [{ kind: 'image', imageIndex: 1 }, { kind: 'image', imageIndex: 7 }, { kind: 'image', imageIndex: 3 }],
+        [{ kind: 'image', imageIndex: 4 }, { kind: 'text', variant: 'hero' }, { kind: 'image', imageIndex: 0 }],
+        [{ kind: 'image', imageIndex: 9 }, { kind: 'image', imageIndex: 5 }, { kind: 'image', imageIndex: 2 }],
+        [{ kind: 'image', imageIndex: 8 }, { kind: 'text', variant: 'note' }, { kind: 'image', imageIndex: 6 }],
+      ]
+    : Array.from({ length: 4 }, (_, c) => {
+        const items: Entry[] = images.flatMap((_, i) => i % 4 === c ? [{ kind: 'image' as const, imageIndex: i }] : [])
+        if (c === 1) items.splice(1, 0, { kind: 'text', variant: 'hero' })
+        return items
+      })
+
+  const scales = [.90, .86, .84, 1, .92, .94, .98, 1, .92, 1.02]
+  const heroBandH = clamp(Math.round(vh * 0.25), 186, 260)
+  const noteBandH = clamp(Math.round(vh * 0.14), 104, 150)
+
   const basePeriodW = columns.length * pitchX
   const copiesX = 2
   const periodW = basePeriodW * copiesX
   const slots: SlotSpec[] = []
+  const bands: TextBandSpec[] = []
   let colHSum = 0
   let maxTileH = 0
 
   for (let copy = 0; copy < copiesX; copy++) {
     columns.forEach((seq, c) => {
       if (!seq.length) return
-      const widths = seq.map(i => Math.round(tileW * (scales[i] ?? 1)))
-      const heights = seq.map((i, r) => Math.round(widths[r] * images[i].height / images[i].width))
+      const widths = seq.map((entry) =>
+        entry.kind === 'text' ? tileW : Math.round(tileW * (scales[entry.imageIndex] ?? 1)),
+      )
+      const heights = seq.map((entry, r) => {
+        if (entry.kind === 'text') return entry.variant === 'hero' ? heroBandH : noteBandH
+        const img = images[entry.imageIndex]
+        return Math.round(widths[r] * img.height / img.width)
+      })
       const tallest = Math.max(...heights)
       maxTileH = Math.max(maxTileH, tallest)
       const total = heights.reduce((sum, h) => sum + h, 0)
-      // Extra air belongs mostly at the seam, away from the reading group.
-      const period = Math.max(total + gap * seq.length, vh + tallest + 48)
-      const surplus = period - total - gap * seq.length
-      const extra = surplus / seq.length
-      const spacing = gap + (seq.length === 2 ? extra : Math.min(vh * .035, extra))
-      const first = c === 1 ? (vh - heights[0]) / 2
-        : c === 3 ? -heights[0] * .35
-        : (vh - heights[0] - heights[1] - spacing) / 2 + (c === 0 ? -.045 : .048) * vh
+      const spacing = Math.max(gap, Math.round(vh * 0.036))
+      const period = Math.max(total + spacing * seq.length, vh + tallest + 48)
+      const extraSpacing = (period - total) / seq.length
+
+      // Anchor each lane so outer photographs naturally bleed past top and bottom
+      // viewport edges while the center hero band sits calmly in the middle third.
+      let first: number
+      if (c === 1) {
+        first = Math.round(vh * 0.5 - heights[0] - extraSpacing - heights[1] * 0.5)
+      } else if (c === 0) {
+        first = -Math.round(heights[0] * 0.34)
+      } else if (c === 2) {
+        first = -Math.round(heights[0] * 0.42)
+      } else {
+        first = -Math.round(heights[0] * 0.56)
+      }
+
       if (!copy) colHSum += period
       const col = copy * columns.length + c
       for (let cycle = 0; cycle < 2; cycle++) {
         let y = first + cycle * period
-        seq.forEach((imageIndex, r) => {
-          const width = widths[r], height = heights[r]
-          // Place the third print across the seam, clear of the opening view.
-          if (r === 2) y = clamp((vh + period - height) / 2 + cycle * period, y + gap - spacing,
-            first + (cycle + 1) * period - height - gap)
-          const offset = (c === 0 ? 1 : c === 2 ? -1 : 0) * (pitchX - width - gap) * .31
-          slots.push({
-            slotIndex: slots.length, imageIndex, image: images[imageIndex], col,
-            row: cycle * seq.length + r,
-            baseX: (col + .5) * pitchX - width / 2 + offset,
-            baseY: y, width, height, colPeriodH: 2 * period,
-            isPrimary: copy === 0 && cycle === 0,
-          })
-          y += height + spacing
+        seq.forEach((entry, r) => {
+          const width = widths[r]
+          const height = heights[r]
+          const offset = entry.kind === 'text' ? 0 : (c === 0 ? 1 : c === 2 ? -1 : 0) * (pitchX - width - gap) * .26
+          const baseX = (col + .5) * pitchX - width / 2 + offset
+          if (entry.kind === 'image') {
+            slots.push({
+              slotIndex: slots.length,
+              kind: 'image',
+              imageIndex: entry.imageIndex,
+              image: images[entry.imageIndex],
+              col,
+              row: cycle * seq.length + r,
+              baseX,
+              baseY: y,
+              width,
+              height,
+              colPeriodH: 2 * period,
+              isPrimary: copy === 0 && cycle === 0,
+            })
+          } else {
+            bands.push({
+              bandIndex: bands.length,
+              kind: entry.variant,
+              col,
+              row: cycle * seq.length + r,
+              baseX,
+              baseY: y,
+              width,
+              height,
+              colPeriodH: 2 * period,
+            })
+          }
+          y += height + extraSpacing
         })
       }
     })
@@ -133,11 +198,12 @@ export function buildGalleryLayout(
     avgColH: 2 * colHSum / columns.length,
     maxTileH,
     slots,
+    bands,
   }
 }
 
 export interface GalleryController {
-  setLayout: (layout: GalleryLayout, nodes: (HTMLElement | null)[]) => void
+  setLayout: (layout: GalleryLayout, nodes: (HTMLElement | null)[], bandNodes?: (HTMLElement | null)[]) => void
   setActive: (active: boolean) => void
   setReducedMotion: (reduced: boolean) => void
   freeze: () => void
@@ -146,6 +212,8 @@ export interface GalleryController {
   setCamera: (x: number, y: number) => void
   centerSlot: (slotIndex: number, immediate?: boolean) => void
   getSnapshot: (slotIndex: number) => SlotSnapshot | null
+  pickAnchorSlot: () => SlotSnapshot | null
+  setHiddenSlot: (slotIndex: number | null) => void
   getFlatRect: (slotIndex: number) => { left: number; top: number; width: number; height: number } | null
   panBy: (dx: number, dy: number) => void
   reset: () => void
@@ -162,6 +230,7 @@ export function createInfiniteGallery(
 ): GalleryController {
   let layout: GalleryLayout | null = null
   let nodes: (HTMLElement | null)[] = []
+  let bandNodes: (HTMLElement | null)[] = []
   let active = false
   let reduced = false
   let frozen = false
@@ -171,8 +240,9 @@ export function createInfiniteGallery(
   let panTargetX: number | null = null
   let panTargetY: number | null = null
 
-  // Per-tile hover scale (smooth, zero layout shift)
+  // Per-tile hover scale (smooth, zero layout shift) & transition-only hidden slot
   let hoveredSlot = -1
+  let hiddenSlot: number | null = null
   const tileScales: number[] = []
   const lastTransforms: TileTransform[] = []
 
@@ -191,19 +261,19 @@ export function createInfiniteGallery(
     return mod(world - cam + pad, period) - pad
   }
 
-  function computeTile(slot: SlotSpec): TileTransform {
-    const x = wrapCoord(slot.baseX, camX, layout!.periodW, slot.width)
-    const y = wrapCoord(slot.baseY, camY, slot.colPeriodH, slot.height)
+  function computeBox(baseX: number, baseY: number, width: number, height: number, colPeriodH: number, scaleVal: number): TileTransform {
+    const x = wrapCoord(baseX, camX, layout!.periodW, width)
+    const y = wrapCoord(baseY, camY, colPeriodH, height)
     const margin = 120
     const visible =
-      x + slot.width > -margin && x < vw + margin && y + slot.height > -margin && y < vh + margin
+      x + width > -margin && x < vw + margin && y + height > -margin && y < vh + margin
 
     if (reduced) {
       return { x, y, tz: 0, rotX: 0, rotY: 0, scale: 1, visible }
     }
 
-    const cx = x + slot.width * 0.5
-    const cy = y + slot.height * 0.5
+    const cx = x + width * 0.5
+    const cy = y + height * 0.5
     const nx = clamp((cx - vw * 0.5) / Math.max(1, vw * 0.56), -1.35, 1.35)
     const ny = clamp((cy - vh * 0.5) / Math.max(1, vh * 0.56), -1.35, 1.35)
     const r2 = nx * nx + ny * ny
@@ -212,16 +282,21 @@ export function createInfiniteGallery(
     const rotY = -nx * bend * 9.5
     const rotX = ny * bend * 7
     const tz = -r2 * (bend * 34)
-    const scale = tileScales[slot.slotIndex] ?? 1
 
     return {
       x, y,
       tz,
       rotX,
       rotY,
-      scale,
+      scale: scaleVal,
       visible,
     }
+  }
+
+  function applyTransform(el: HTMLElement, tf: TileTransform) {
+    el.style.transform = reduced
+      ? `translate3d(${tf.x.toFixed(2)}px, ${tf.y.toFixed(2)}px, 0)`
+      : `translate3d(${tf.x.toFixed(2)}px, ${tf.y.toFixed(2)}px, ${tf.tz.toFixed(1)}px) rotateX(${tf.rotX.toFixed(2)}deg) rotateY(${tf.rotY.toFixed(2)}deg) scale3d(${tf.scale.toFixed(4)}, ${tf.scale.toFixed(4)}, 1)`
   }
 
   function paint() {
@@ -230,7 +305,7 @@ export function createInfiniteGallery(
       const slot = layout.slots[i]
       const el = nodes[i]
       if (!el) continue
-      const tf = computeTile(slot)
+      const tf = computeBox(slot.baseX, slot.baseY, slot.width, slot.height, slot.colPeriodH, tileScales[i] ?? 1)
       lastTransforms[i] = tf
       // Offscreen primaries remain in the keyboard sequence. The wall
       // clips their paint without becoming a native scroll container.
@@ -239,11 +314,23 @@ export function createInfiniteGallery(
         continue
       }
       el.style.visibility = ''
+      el.style.opacity = hiddenSlot === i ? '0' : ''
       const zOrder = i === hoveredSlot ? '12' : '1'
       if (el.style.zIndex !== zOrder) el.style.zIndex = zOrder
-      el.style.transform = reduced
-        ? `translate3d(${tf.x.toFixed(2)}px, ${tf.y.toFixed(2)}px, 0)`
-        : `translate3d(${tf.x.toFixed(2)}px, ${tf.y.toFixed(2)}px, ${tf.tz.toFixed(1)}px) rotateX(${tf.rotX.toFixed(2)}deg) rotateY(${tf.rotY.toFixed(2)}deg) scale3d(${tf.scale.toFixed(4)}, ${tf.scale.toFixed(4)}, 1)`
+      applyTransform(el, tf)
+    }
+
+    for (let i = 0; i < layout.bands.length; i++) {
+      const band = layout.bands[i]
+      const el = bandNodes[i]
+      if (!el) continue
+      const tf = computeBox(band.baseX, band.baseY, band.width, band.height, band.colPeriodH, 1)
+      if (!tf.visible) {
+        el.style.visibility = 'hidden'
+        continue
+      }
+      el.style.visibility = ''
+      applyTransform(el, tf)
     }
   }
 
@@ -327,14 +414,13 @@ export function createInfiniteGallery(
 
   function onPointerMove(e: PointerEvent) {
     if (!active || frozen || reduced || e.buttons || e.pointerType === 'touch') return
-    // The HUD rails have pointer-events:none. Reserve their actual bounds
-    // even when the browser hit-tests the underlying wall.
+    // The HUD rails and open dock should pause edge-panning cleanly.
     const over = (element: Element | null | undefined) => {
       const r = element?.getBoundingClientRect()
       return r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
     }
     if (over(host.closest('.opening-stage')?.querySelector('.top-rail')) ||
-        over(host.parentElement?.querySelector('.sq-edge-bottom')) ||
+        over(document.querySelector('.liquid-dock')) ||
         document.querySelector('.liquid-dock[data-open="true"]')) {
       stopCamera()
       return
@@ -402,7 +488,7 @@ export function createInfiniteGallery(
   function getSnapshot(slotIndex: number): SlotSnapshot | null {
     if (!layout || !layout.slots[slotIndex]) return null
     const slot = layout.slots[slotIndex]
-    const tf = lastTransforms[slotIndex] ?? computeTile(slot)
+    const tf = lastTransforms[slotIndex] ?? computeBox(slot.baseX, slot.baseY, slot.width, slot.height, slot.colPeriodH, tileScales[slotIndex] ?? 1)
     const flat = getFlatRect(slotIndex)
     if (!flat) return null
     return {
@@ -452,7 +538,7 @@ export function createInfiniteGallery(
   document.addEventListener('focusin', stopCamera, { ...opts, capture: true })
 
   return {
-    setLayout(nextLayout, nextNodes) {
+    setLayout(nextLayout, nextNodes, nextBandNodes = []) {
       const prev = layout
       const prevVw = vw
       const prevVh = vh
@@ -460,6 +546,7 @@ export function createInfiniteGallery(
       vh = host.clientHeight || window.innerHeight
       layout = nextLayout
       nodes = nextNodes
+      bandNodes = nextBandNodes
       tileScales.length = nextLayout.slots.length
       for (let i = 0; i < tileScales.length; i++) {
         tileScales[i] = tileScales[i] || 1
@@ -517,6 +604,37 @@ export function createInfiniteGallery(
     },
     centerSlot,
     getSnapshot,
+    pickAnchorSlot() {
+      if (!layout) return null
+      // Deterministically pick the most central visible landscape print
+      // (matching the 1.6:1 Contact FlipCard footprint best), falling back to closest visible print.
+      let best: { snap: SlotSnapshot; score: number } | null = null
+      for (let i = 0; i < layout.slots.length; i++) {
+        const slot = layout.slots[i]
+        const tf = lastTransforms[i] ?? computeBox(slot.baseX, slot.baseY, slot.width, slot.height, slot.colPeriodH, 1)
+        const cx = tf.x + slot.width * 0.5
+        const cy = tf.y + slot.height * 0.5
+        const inView = tf.x + slot.width > 40 && tf.x < vw - 40 && tf.y + slot.height > 40 && tf.y < vh - 40
+        if (!inView) continue
+        const dist = Math.hypot(cx - vw * 0.5, cy - vh * 0.5)
+        const isLandscape = slot.image.width > slot.image.height
+        const score = dist - (isLandscape ? 320 : 0)
+        if (!best || score < best.score) {
+          const snap = getSnapshot(i)
+          if (snap) best = { snap, score }
+        }
+      }
+      if (best) return best.snap
+      const fallback = layout.slots.find((s) => s.image.width > s.image.height) ?? layout.slots[0]
+      return fallback ? getSnapshot(fallback.slotIndex) : null
+    },
+    setHiddenSlot(next) {
+      if (hiddenSlot === next) return
+      const prev = hiddenSlot
+      hiddenSlot = next
+      if (prev !== null && nodes[prev]) nodes[prev]!.style.opacity = ''
+      if (hiddenSlot !== null && nodes[hiddenSlot]) nodes[hiddenSlot]!.style.opacity = '0'
+    },
     getFlatRect,
     panBy(dx, dy) {
       if (frozen || !active) return

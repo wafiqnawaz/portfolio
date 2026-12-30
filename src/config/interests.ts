@@ -33,6 +33,9 @@ export type InterestImage = {
 }
 
 export const SIDE_QUESTS_COPY = {
+  headlineLine1: 'EXTREMELY IMPORTANT',
+  headlineLine2: 'SIDE QUESTS.',
+  supporting: 'None of these were on the syllabus. All of them somehow became a priority.',
   instruction: 'Move to explore · Click to look closer.',
   placeholderFlag: 'Placeholder photo · Replace before publish',
   closeLabel: 'Close photograph',

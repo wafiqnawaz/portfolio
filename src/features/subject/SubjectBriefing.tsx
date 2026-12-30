@@ -12,7 +12,8 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
 export interface SubjectBriefingHandle {
   /** Scroll-driven reveal strictly owned by the single master GSAP ScrollTrigger. */
   bounds: () => DOMRect | undefined
-  applyProgress: (localP: number, work: number, interactive: boolean,
+  getArcDotAnchor: () => { x: number; y: number } | null
+  applyProgress: (localP: number, aw: number, interactive: boolean,
     frame: PortraitFrame, bounds: DOMRect) => void
   /** Resets active hover/parallax cleanly when leaving the chapter or replaying. */
   resetInteraction: () => void
@@ -248,13 +249,13 @@ export const SubjectBriefing = forwardRef<SubjectBriefingHandle, SubjectBriefing
 
     // Scroll-driven reveal choreography owned by the master ScrollTrigger
     const applyProgress = useCallback(
-      (p: number, work: number, interactive: boolean, frame: PortraitFrame, bounds: DOMRect) => {
+      (p: number, aw: number, interactive: boolean, frame: PortraitFrame, bounds: DOMRect) => {
         if (interactiveRef.current && !interactive) resetInteraction()
         interactiveRef.current = interactive
 
         const develop = smooth(seg(p, 0.56, 0.683))
-        const release = smooth(seg(work, 0.034, 0.055))
-        lensState.current.scrollAscii = Math.max(1 - smooth(seg(p, 0.665, 0.842)), smooth(seg(work, 0.005, 0.032)))
+        const release = smooth(seg(aw, 0.11, 0.27))
+        lensState.current.scrollAscii = Math.max(1 - smooth(seg(p, 0.665, 0.842)), smooth(seg(aw, 0.005, 0.15)))
 
         const plane = portraitScrollRef.current
         if (plane) {
@@ -264,12 +265,12 @@ export const SubjectBriefing = forwardRef<SubjectBriefingHandle, SubjectBriefing
 
         if (titleMaskRef.current) {
           const title = smooth(seg(p, 0.741, 0.913))
-          const leave = smooth(seg(work, 0.02, 0.066))
+          const leave = smooth(seg(aw, 0.02, 0.23))
           titleMaskRef.current.style.opacity = String(1 - leave)
           const edge = title * 145
           titleMaskRef.current.style.maskImage = title === 1 ? 'none' :
             `linear-gradient(90deg, black ${edge - 45}%, transparent ${edge}%)`
-          titleMaskRef.current.style.transform = `translate3d(0,${24 * (1 - title) - 24 * leave}px,0)`
+          titleMaskRef.current.style.transform = `translate3d(0,${24 * (1 - title) - 18 * leave}px,0)`
         }
 
         if (copyRef.current) {
@@ -277,19 +278,21 @@ export const SubjectBriefing = forwardRef<SubjectBriefingHandle, SubjectBriefing
           const items = copyRef.current.querySelectorAll<HTMLElement>('[data-sub-reveal]')
           items.forEach((el, idx) => {
             const rt = easeOut(seg(p, 0.825 + idx * 0.018, 0.947 + idx * 0.01))
-            const leave = smooth(seg(work + idx * 0.003, 0.019, 0.051))
+            const leave = smooth(seg(aw + idx * 0.009, 0.035, 0.24))
             el.style.opacity = String(rt * (1 - leave))
             el.style.clipPath = rt === 1 ? 'none' : `inset(0 0 ${(1 - rt) * 100}% 0)`
-            el.style.transform = `translate3d(0,${(1 - rt) * 12 - leave * 20}px,0)`
+            el.style.transform = `translate3d(0,${(1 - rt) * 12 - leave * 14}px,0)`
           })
         }
 
         if (arcParallaxRef.current) {
           const arcIn = easeOut(seg(p, 0.745, 0.935))
-          const exitT = smooth(seg(work, 0.02, 0.076))
-          const arcScale = (0.94 + 0.06 * arcIn) * (1 - 0.16 * exitT)
+          const exitT = smooth(seg(aw, 0.12, 0.32))
+          const arcScale = 0.94 + 0.06 * arcIn
           arcParallaxRef.current.style.opacity = String(arcIn * (1 - exitT))
           const inner = arcParallaxRef.current.firstElementChild as HTMLElement | null
+          const dot = inner?.querySelector('circle')
+          if (dot) dot.style.visibility = aw >= 0.14 ? 'hidden' : ''
           if (inner) inner.style.transform = `scale(${arcScale.toFixed(4)})`
         }
 
@@ -312,6 +315,20 @@ export const SubjectBriefing = forwardRef<SubjectBriefingHandle, SubjectBriefing
           plane.style.transform = transform
         }
         return boundsRef.current
+      },
+      getArcDotAnchor() {
+        const dot = arcParallaxRef.current?.querySelector('circle')
+        if (dot) {
+          const r = dot.getBoundingClientRect()
+          if (r.width > 0 || r.height > 0) {
+            return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }
+          }
+        }
+        const arc = arcParallaxRef.current
+        if (!arc) return null
+        const ar = arc.getBoundingClientRect()
+        if (!ar.width || !ar.height) return null
+        return { x: ar.left + ar.width * (670 / 800), y: ar.top + ar.height * (210 / 800) }
       },
       resetInteraction() {
         machineToggleRef.current = false

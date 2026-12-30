@@ -1,16 +1,26 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
-import { collections, sampleMode, type ArchiveRecord } from '../../config/archive'
+import { ARCHIVE_COPY, collections, sampleMode, type ArchiveRecord } from '../../config/archive'
 import { smooth } from '../globe/signal'
-import { easeOut, seg } from '../opening/motion'
+import { seg } from '../opening/motion'
 import { Folder } from './Folder'
 import '../../styles/archive.css'
 
 gsap.registerPlugin(Flip)
 
+export interface ShelfColumn {
+  left: number
+  width: number
+  top: number
+  height: number
+  lift: number
+  drift: number
+}
+
 export interface ArchiveHandle {
-  applyProgress: (arrival: number, exit: number, interests: number) => void
+  applyProgress: (wa: number, ai: number, reduced: boolean) => ShelfColumn[]
+  getFirstTabAnchor: () => { x: number; y: number } | null
 }
 
 type View =
@@ -79,10 +89,12 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
     }, [change, view])
 
     useImperativeHandle(ref, () => ({
-      applyProgress(arrival, exit, interests) {
+      applyProgress(waRaw, aiRaw, reduced) {
         const el = root.current!
-        const visible = arrival > 0 && interests < 0.2
-        const interactive = arrival >= 0.99 && exit === 0
+        const wa = reduced ? Number(waRaw >= 0.5) : waRaw
+        const ai = reduced ? Number(aiRaw >= 0.5) : aiRaw
+        const visible = wa > 0 && ai < 1
+        const interactive = wa >= 0.92 && ai <= 0.01
         if (active.current !== interactive) {
           active.current = interactive
           setEnabled(interactive)
@@ -91,23 +103,57 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
             settle()
           }
         }
-        // Let an open sheet leave with its table. Reset only behind the next scene.
+        // Let an open sheet leave gently with the frosted pass. Reset once offstage.
         if (interactive) cleared.current = false
-        if (!cleared.current && (!visible || exit === 1)) {
+        if (!cleared.current && (!visible || ai >= 0.95)) {
           cleared.current = true
           setView(overview)
         }
+        el.style.display = visible ? 'block' : 'none'
         el.style.visibility = visible ? 'visible' : 'hidden'
-        if (!visible) return
-        const surface = smooth(seg(arrival, 0, 0.54))
-        el.style.clipPath = surface === 1 ? 'none' : `inset(${100 - 100 * surface}% 0 0)`
-        const heading = easeOut(seg(arrival, 0.38, 0.75)) * (1 - exit)
-        el.style.setProperty('--heading', String(heading))
-        el.style.setProperty('--leaving', String(exit))
+        if (!visible) return []
+
+        // The light originates below the specimen. Take over only once it fills the stage.
+        el.style.backgroundColor = wa >= 0.70 ? 'var(--snow-white)' : 'transparent'
+        el.style.setProperty('--heading', String(smooth(seg(wa, 0.59, 0.88)) * (1 - smooth(seg(ai, 0, 0.32)))))
+        el.style.setProperty('--leaving', String(smooth(seg(ai, 0.26, 0.60))))
+        el.style.setProperty('--tab-mark', String(smooth(seg(wa, 0.72, 0.80))))
+
+        const row = el.querySelector<HTMLElement>('.case-row')!
+        const rowW = row.clientWidth
+        const count = collections.length
+        const columns: ShelfColumn[] = []
         el.querySelectorAll<HTMLElement>('.case').forEach((btn, i) => {
-          const place = easeOut(seg(arrival, 0.45 + 0.08 * i, 0.76 + 0.08 * i))
-          btn.style.setProperty('--place', String(place))
+          const start = 0.50 + 0.04 * i
+          const sep = smooth(seg(wa, start, start + 0.30))
+          const centerOffset = ((count - 1) / 2 - i) * (rowW / count) * 0.24
+          const lift = smooth(seg(ai, 0.18 + i * 0.06, 0.74 + i * 0.06))
+          const drift = (i - (count - 1) / 2) * rowW * 0.045 * lift
+          if (ai > 0 && ai < 0.92) {
+            columns.push({
+              left: row.offsetLeft + btn.offsetLeft, width: btn.offsetWidth,
+              top: row.offsetTop, height: row.offsetHeight, lift, drift,
+            })
+          }
+          btn.style.setProperty('--place', String(smooth(seg(wa, start, start + 0.12)) * (1 - smooth(seg(lift, 0.05, 0.53)))))
+          const edge = smooth(seg(wa, start, start + 0.18))
+          btn.style.maskImage = edge < 1
+            ? `linear-gradient(105deg, black ${edge * 135 - 35}%, transparent ${edge * 135}%)` : ''
+          btn.style.setProperty('--sep-x', `${centerOffset * (1 - sep) + drift}px`)
+          btn.style.setProperty('--sep-y', `${-lift * el.clientHeight}px`)
+          btn.style.setProperty('--sep-s', String(0.76 + 0.24 * sep))
         })
+        return columns
+      },
+      getFirstTabAnchor() {
+        const tab = root.current?.querySelector<HTMLElement>('.case[data-group="experience"] .case-tab')
+        if (!tab) return null
+        const r = tab.getBoundingClientRect()
+        if (!r.width || !r.height) return null
+        // Centre of the inline .5em square before the two mono digits, including the .42em gap.
+        const css = getComputedStyle(tab)
+        const em = parseFloat(css.fontSize) * r.width / tab.offsetWidth
+        return { x: r.left + r.width / 2 - 0.51 * em, y: r.top + 0.87 * em }
       },
     }), [settle])
 
@@ -180,9 +226,9 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
         data-mode={view.mode} aria-hidden={!enabled}>
         <div className="archive-body">
           {!rail && <header className="archive-intro">
-            <h2>DON’T TAKE MY<br />WORD FOR IT.</h2>
+            <h2>{ARCHIVE_COPY.headlineLine1}<br />{ARCHIVE_COPY.headlineLine2}</h2>
             <div>
-              <p>Open a folder to examine the records.</p>
+              <p>{ARCHIVE_COPY.supporting}</p>
               {sampleMode && <span className="sample-flag">Sample mode · Demonstration only</span>}
             </div>
           </header>}
@@ -199,7 +245,7 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
                 <h2>{group.name}</h2>
                 {sampleMode && <span className="sample-flag">Sample mode · Demonstration only</span>}
               </div>}
-              {!files.length && <p className="archive-empty">No public records here yet.</p>}
+              {!files.length && <p className="archive-empty">{ARCHIVE_COPY.empty}</p>}
               {spread.map((file, i) => {
                 const chosen = file === selected
                 const index = offset + i

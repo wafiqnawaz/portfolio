@@ -40,6 +40,14 @@ const records: ArchiveRecord[] = [
   },
 ]
 
+export const ARCHIVE_COPY = {
+  headlineLine1: 'ALLEGATIONS OF',
+  headlineLine2: 'COMPETENCE.',
+  supporting:
+    'Documents suggesting that I occasionally know what I’m doing. Independent verification is encouraged.',
+  empty: 'No evidence has surfaced. Yet.',
+} as const
+
 export const sampleMode = import.meta.env.DEV || import.meta.env.MODE === 'demo'
 
 function sample(collectionId: CollectionId, id: string, title: string, description: string, aspectRatio = 0.75): ArchiveRecord {
