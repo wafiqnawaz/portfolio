@@ -502,7 +502,6 @@ html {
   letter-spacing: -0.025em;
 }
 .nav-controls,
-.nav-controls summary,
 .skip-floating {
   display: flex;
   align-items: center;
@@ -514,44 +513,10 @@ html {
   letter-spacing: 0.06em;
   pointer-events: auto;
 }
-.nav-controls {
-  gap: 2.5vw;
-}
 .ctrl-replay {
   color: inherit;
   opacity: 0.82;
 }
-.nav-controls details {
-  position: relative;
-}
-.nav-controls summary {
-  cursor: pointer;
-  min-height: 44px;
-  list-style: none;
-}
-.nav-controls summary::-webkit-details-marker {
-  display: none;
-}
-.nav-controls summary i {
-  width: 25px;
-  height: 8px;
-  border-block: 1px solid;
-}
-.nav-controls nav {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  display: grid;
-  background: rgba(2, 3, 4, 0.97);
-  padding: 14px 25px;
-  box-shadow: 0 1px 0 var(--rule-frame);
-}
-.nav-controls nav button {
-  text-transform: uppercase;
-  text-align: left;
-  white-space: nowrap;
-}
-.nav-controls nav button:hover,
 .ctrl-replay:hover,
 .skip-floating:hover {
   text-decoration: underline;
@@ -688,9 +653,6 @@ html {
 }
 .nav-controls button {
   text-shadow: inherit;
-}
-.nav-controls summary {
-  background: transparent;
 }
 
 .work-seed {

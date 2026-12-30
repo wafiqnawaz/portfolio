@@ -2,6 +2,7 @@ import { createSignal, portraitFrame, smooth, workFocus } from '../globe/signal'
 import { useIndiaOverlay } from './useIndiaOverlay'
 import { clamp01, seg, easeOut, easeInOut, mix } from './motion'
 import { OpenChannel, type ChannelHandle } from '../contact/OpenChannel'
+import { LiquidDock } from './LiquidDock'
 import { useMasterTimeline } from './useMasterTimeline'
 import { projectGeoToOrthoScreen, projectGeoToScreen } from '../globe/globeMath'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -69,6 +70,16 @@ export function OpeningExperience() {
   const progressFillRef = useRef<HTMLDivElement>(null)
   const heroOverlayRef = useRef<HTMLDivElement>(null)
   const exploreWrapRef = useRef<HTMLDivElement>(null)
+
+  const [reading, setReading] = useState(false)
+  useEffect(() => {
+    const archive = stageRef.current!.querySelector<HTMLElement>('.archive')!
+    const sync = () => setReading(archive.dataset.mode === 'reader' && !archive.inert)
+    const observer = new MutationObserver(sync)
+    observer.observe(archive, { attributeFilter: ['data-mode', 'inert'] })
+    sync()
+    return () => observer.disconnect()
+  }, [])
 
   const [globeReady, setGlobeReady] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -531,7 +542,6 @@ export function OpeningExperience() {
           replay={handleReplay}
           skip={handleSkip}
           active={isIntroActive}
-          jump={(v) => handoffRef.current.jump((window.innerHeight * v) / 100)}
         />
         <div
           className="hero-overlay"
@@ -571,17 +581,25 @@ export function OpeningExperience() {
           </div>
         </noscript>
       </section>
+      {!isIntroActive && !reading && (
+        <LiquidDock
+          chapter={chapter}
+          chapters={chapters}
+          reduced={reducedMotion}
+          jump={(vh) => handoffRef.current.jump((window.innerHeight * vh) / 100)}
+        />
+      )}
     </div>
   )
 }
 
 const chapters = [
-  ['Home', 0],
-  ['About', M02_VH],
-  ['Work', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.workHold],
-  ['Archive', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.archiveHold],
-  ['Interests', M02_VH + M03_VH + M04_VH * 0.55],
-  ['Contact', TOTAL_SCROLL_VH],
+  ['00 / LOOK CLOSER', 'Home', 0],
+  ['01 / SUBJECT IDENTIFIED', 'About', M02_VH],
+  ['02 / WORK RECORDS', 'Work', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.workHold],
+  ['03 / THE ARCHIVE', 'Archive', M02_VH + M03_VH * RECORDS_SCROLL_CONFIG.archiveHold],
+  ['04 / BEYOND THE TERMINAL', 'Interests', M02_VH + M03_VH + M04_VH * 0.55],
+  ['05 / OPEN CHANNEL', 'Contact', TOTAL_SCROLL_VH],
 ] as const
 
 function Hud({
@@ -589,27 +607,13 @@ function Hud({
   replay,
   skip,
   active,
-  jump,
 }: {
   chapter: ActiveChapter
   replay: () => void
   skip: () => void
   active: boolean
-  jump: (v: number) => void
 }) {
-  const menu = useRef<HTMLDetailsElement>(null)
   const home = chapter === '00 / LOOK CLOSER'
-  useEffect(() => {
-    const close = (event: Event) => {
-      if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('focusin', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('focusin', close)
-    }
-  }, [])
   return (
     <>
       <div className="viewport-frame" aria-hidden="true">
@@ -629,34 +633,6 @@ function Hud({
               <button className="ctrl-replay" onClick={replay}>
                 ↺ REPLAY
               </button>
-            )}
-            {home && (
-              <details
-                ref={menu}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    e.currentTarget.open = false
-                    e.currentTarget.querySelector('summary')?.focus()
-                  }
-                }}
-              >
-                <summary>
-                  INDEX <i />
-                </summary>
-                <nav aria-label="Chapters">
-                  {chapters.map(([name, y], i) => (
-                    <button
-                      key={name}
-                      onClick={() => {
-                        menu.current!.open = false
-                        jump(y)
-                      }}
-                    >
-                      0{i}　{name}
-                    </button>
-                  ))}
-                </nav>
-              </details>
             )}
           </div>
         )}
