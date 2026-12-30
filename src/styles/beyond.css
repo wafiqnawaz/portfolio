@@ -1,146 +1,242 @@
+/* --------------------------------------------------------------------------
+   WAFIQ — V3.2 Side Quests (Beyond the Terminal)
+   Full-viewport infinite spatial photograph wall on Snow White (#EEF4F8).
+   Zero card chrome, zero borders, zero numbers or visible captions at rest.
+   -------------------------------------------------------------------------- */
+
 .beyond {
-  z-index: 10;
+  /* Native focus must never scroll the document to an offscreen print. */
+  position: fixed;
+  inset: 0;
+  display: none;
+  opacity: 0;
+  pointer-events: none;
   background: var(--snow-white);
   color: var(--polar-night);
   visibility: hidden;
   overflow: hidden;
 }
-.ghost {
-  position: absolute;
-  top: 10%;
-  width: 100%;
-  text-align: center;
-  text-transform: uppercase;
-  font: 800 31vw/0.8 var(--font-display);
-  letter-spacing: -0.045em;
-  opacity: 0.105;
+
+.beyond[data-expanded='true'] {
+  z-index: 38 !important;
 }
-.ghost.photography {
-  font-size: 19vw;
-}
-.strip {
+
+.sq-wall {
   position: absolute;
-  inset: 13% 0 27%;
-  cursor: grab;
+  inset: 0;
+  overflow: clip;
+  perspective: 1600px;
+  transform: scale(calc(1 - var(--depth-in, 0) * .075 - var(--eclipse, 0) * .12));
   touch-action: pan-y;
   user-select: none;
+  -webkit-user-select: none;
+  transform-style: preserve-3d;
+  transition: none;
 }
-.strip:active {
-  cursor: grabbing;
-}
-.strip figure {
+
+.sq-tile {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  left: 0;
+  top: 0;
   margin: 0;
-  width: min(42vw, 48vh);
-  height: 90%;
-  pointer-events: none;
-  filter: drop-shadow(0 2vh 1.5vh rgba(2, 3, 4, 0.2));
-}
-.strip figure > div {
-  position: absolute;
-  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   overflow: hidden;
+  transform-origin: center center;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
-.strip img {
-  height: 100%;
+
+.sq-tile img {
+  display: block;
   width: 100%;
+  height: 100%;
   object-fit: cover;
-  filter: saturate(var(--chroma, 0));
-  transform: translateX(var(--offset, 0)) scale(1.14);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
-.strip figure > div:after {
-  content: '';
+
+.sq-tile:focus-visible {
+  outline: 2px solid var(--signal-red);
+  outline-offset: 4px;
+  z-index: 20 !important;
+}
+
+.sq-fallback {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  text-align: left;
+  background: color-mix(in srgb, var(--polar-night) 7%, var(--snow-white));
+  color: var(--polar-night);
+  font: 400 14px/1.45 var(--font-sans);
+}
+
+.sq-fallback strong {
+  font: 700 22px/1.05 var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.sq-fallback-expanded {
+  font-size: 17px;
+  padding: 36px;
+}
+
+/* The folders and prints share the Snow White floor during the handoff. */
+.archive-body { scale: calc(1 - var(--leaving, 0) * .06); }
+.sq-edge-bottom {
+  position: absolute;
+  bottom: 4vh;
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  opacity: calc(1 - var(--depth-in) * 2 - var(--eclipse) * 5);
+}
+.beyond[data-expanded='true'] .sq-edge-bottom { visibility: hidden; }
+.sq-instruction,
+[data-active-chapter='04 / BEYOND THE TERMINAL'] .top-rail > span {
+  background: color-mix(in srgb, var(--snow-white) 94%, transparent);
+  padding: 7px 11px;
+  color: var(--polar-night);
+}
+.sq-instruction {
+  white-space: nowrap;
+  margin: 0;
+  font: 500 14px/1.2 var(--font-mono);
+  letter-spacing: .035em;
+}
+
+/* Expanded shared-element story composition */
+.sq-dialog {
+  perspective: 1600px;
+  position: fixed;
+  inset: 0;
+  z-index: 36;
+  overscroll-behavior: contain;
+}
+
+.sq-veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, var(--rule-frame), transparent 5% 96%, var(--rule-strong));
-  backdrop-filter: none;
+  background: var(--snow-white);
+  cursor: pointer;
 }
-.strip .films {
-  height: 56%;
-  transform-origin: center;
+
+.sq-flight {
+  position: fixed;
+  z-index: 38;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: center center;
+  will-change: left, top, width, height, transform;
 }
-.strip .gaming {
-  height: 65%;
+
+.sq-flight img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
 }
-.strip .bikes {
-  height: 80%;
-}
-.caption {
-  position: absolute;
-  inset: auto 8% 12%;
+
+.sq-story {
+  position: fixed;
+  z-index: 39;
+  top: 50%;
+  transform: translateY(-50%);
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 14px 12px 10px;
+  margin-left: -10px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  color: var(--polar-night);
 }
-.caption > div {
-  display: flex;
-  gap: 3vw;
-  align-items: center;
-}
-.caption h2 {
-  font: 800 min(7.1vw, 11vh)/1 var(--font-display);
-  margin: 0;
+
+.sq-story-flag {
+  font: 500 14px/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  letter-spacing: -0.025em;
+  color: var(--ink-on-light-secondary);
 }
-.caption p {
-  font-size: clamp(18px, 1.45vw, 22px);
-  max-width: 27vw;
+
+.sq-story h2 {
   margin: 0;
-  line-height: 1.35;
+  font: 800 clamp(2.35rem, 4.1vw, 4rem) / 0.94 var(--font-display);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--polar-night);
 }
-.caption nav {
-  display: flex;
+
+.sq-story p {
+  margin: 0;
+  max-width: 36ch;
+  font: 400 clamp(17px, 1.25vw, 20px) / 1.54 var(--font-sans);
+  color: var(--ink-on-light-secondary);
+}
+
+.sq-story-credit {
+  max-width: 48ch !important;
+  font: 400 14px/1.45 var(--font-mono) !important;
+  color: var(--ink-on-light-secondary) !important;
+  text-wrap: balance;
+}
+
+.sq-close {
+  margin-top: 8px;
+  display: inline-flex;
   align-items: center;
-  gap: 1.2vw;
-  font: 500 16px var(--font-mono);
+  gap: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--polar-night);
+  font: 500 14px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
-.caption button {
-  font-size: 26px;
-  border: 1px solid var(--rule-on-light);
+.sq-close span:first-child { font-size: 21px; }
+.sq-close:hover { text-decoration: underline; text-underline-offset: 5px; }
+.sq-story-flag::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--signal-red);
   border-radius: 50%;
-  width: 52px;
-  height: 52px;
+  margin-right: 9px;
+  vertical-align: middle;
 }
-.caption button[aria-disabled='true'] {
-  opacity: 0.36;
-  cursor: default;
+.sq-close:focus-visible {
+  outline: 2px solid var(--signal-red);
+  outline-offset: 4px;
 }
-.caption button[aria-disabled='false']:hover {
-  background: var(--polar-night);
-  color: var(--snow-white);
-}
-.credit {
-  position: absolute;
-  right: 8%;
-  bottom: 5.7%;
-  font: 14px var(--font-mono);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .caption > div,
-  .ghost {
-    animation: develop 0.34s ease-out;
+
+/* Tighter vertical viewports (e.g. 1280×720) keep story calm and unclipped */
+@media (max-height: 760px) {
+  .sq-story {
+    gap: 14px;
   }
-  @keyframes develop {
-    from {
-      translate: 0 12px;
-    }
+  .sq-story h2 {
+    font-size: clamp(2rem, 3.6vw, 3.1rem);
   }
-}
-.strip .films > div {
-  inset-inline: var(--wide, 0);
-}
-@media (max-aspect-ratio: 4/3) {
-  .caption h2 {
-    font-size: 6.2vw;
-  }
-  .caption p {
-    max-width: 30vw;
-  }
-  .caption button {
-    width: 44px;
-    height: 44px;
+  .sq-story p {
+    font-size: 17px;
+    line-height: 1.48;
   }
 }

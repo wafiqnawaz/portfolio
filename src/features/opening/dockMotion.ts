@@ -2,88 +2,55 @@ import gsap from 'gsap'
 import { clamp01, easeOut, seg } from './motion'
 import { dockContour, type Surface } from './dockContour'
 
-const storageKey = 'wafiq:dock'
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+export type DockEntrance = 'form' | 'restore' | 'immediate'
 
-export function attachDock(root: HTMLElement, reduced: boolean) {
+export function attachDock(root: HTMLElement, reduced: boolean, entrance: DockEntrance) {
   const handle = root.querySelector('button')!
   const path = root.querySelector('path')!
   const nav = root.querySelector('nav')!
   const rows = Array.from(nav.querySelectorAll('button'))
   const icons = Array.from(nav.querySelectorAll('svg'))
   const indicator = nav.querySelector('i')!
+  const duration = reduced || entrance === 'immediate' ? 0 : entrance === 'restore' ? 200 : 750
   const surface: Surface = {
-    progress: 0, time: 0, pullX: 0, pullY: 0, trail: 0,
-    height: 378, pitch: 50, offset: 0, hoverY: 0, bulge: 0,
+    progress: 0, formationMs: 750, press: 0, height: 360, hoverY: 0, bulge: 0,
   }
-  let position = .5
-  try {
-    const saved = Number.parseFloat(sessionStorage.getItem(storageKey) ?? '')
-    if (Number.isFinite(saved)) position = clamp01(saved)
-  } catch { /* Session storage is optional. */ }
+  let elapsed = 0, pitch = 0, lastTick = 0
+  let swelling = 0, targetRowY = 0, pressed = 0
+  let open = false, ticking = false
+  let press: { x: number; y: number } | null = null
+  let suppressClick = false
 
-  let anchor = 0, centerX = 0, margin = 0, range = 0, rail = 0
-  let targetX = 0, targetY = 0, swelling = 0, targetRowY = 0
-  let open = false, ticking = false, suppressClick = false
-  let press: { id: number; x: number; y: number; start: number; time: number } | undefined
+  function select(index: number) {
+    indicator.style.transform = `translateY(${index * 100}%)`
+  }
 
-  let active = 0, gap = 3, compact = false
-  const slot = (index: number) => index + Number(!compact && index >= gap)
-  const rowCenter = (index: number) =>
-    surface.offset + (compact ? 56 - surface.height / 2 + 22 : -3 * surface.pitch) + slot(index) * surface.pitch
+  const rowCenter = (index: number) => 29 + (index + .5) * pitch - nav.scrollTop
 
-  // Compact labels sit outside the scrolling list, in viewport coordinates.
   function alignTips() {
-    if (!compact) return
+    if (!nav.hasAttribute('data-lenis-prevent')) return
+    const center = root.getBoundingClientRect().top + 25
     rows.forEach((row, i) => {
-      row.style.setProperty('--tip-y', anchor + rowCenter(i) - nav.scrollTop + 'px')
+      row.style.setProperty('--tip-y', center + rowCenter(i) + 'px')
     })
   }
 
-  function select(index: number) {
-    active = index
-    indicator.style.transform = `translateY(${slot(active) * 100}%)`
-  }
-
-  function place() {
-    anchor = margin + position * range
-    root.style.top = anchor + 'px'
-    // Reserve a whole slot for the original handle. At the limits more
-    // chapters fan out on the side with room, in the same reading order.
-    const half = surface.height / 2
-    const inset = Math.min(margin - 38, (innerHeight - surface.height - surface.pitch) / 2)
-    const shift = Math.ceil(Math.max(0, half + inset - Math.min(anchor, innerHeight - anchor)) / surface.pitch)
-    gap = 3 + Math.sign(anchor - innerHeight / 2) * Math.min(3, shift)
-    const offset = (3 - gap) * surface.pitch
-    const upper = rail + half - anchor
-    surface.offset = compact ? upper : clamp(offset, upper, innerHeight - half - 8 - anchor)
-    const top = 30 + surface.offset - half
-    nav.style.top = top + (compact ? 56 : 12) + 'px'
-    nav.style.height = surface.height - (compact ? 68 : 24) + 'px'
-    const handleY = compact ? top - 4 : surface.offset - offset
-    handle.style.setProperty('--handle-y', handleY + 'px')
-    rows.forEach((row, i) => { row.style.gridRow = String(slot(i) + 1) })
-    select(active)
-    alignTips()
-  }
-
-  let previousProgress = -1
   function draw() {
-    path.setAttribute('d', dockContour(surface))
     const p = surface.progress
-    if (previousProgress === p) return
-    previousProgress = p
+    const forming = elapsed < duration
+    surface.formationMs = forming && entrance === 'form' ? elapsed : 750
+    root.style.opacity = forming ? String(easeOut(seg(elapsed, 0, entrance === 'restore' ? 200 : 180))) : '1'
+    handle.style.opacity = String(easeOut(seg(surface.formationMs, 500, 750)))
+    path.setAttribute('d', dockContour(surface))
     root.style.setProperty('--reflection', String(1 - .7 * seg(p, .13, .59)))
-    // Wait for the crown to clear the end rows at either travel limit.
     nav.style.opacity = String(seg(p, .64, .76))
     icons.forEach((icon, i) => {
       const t = easeOut(seg(p, .62 + i * .05, .75 + i * .05))
       icon.style.opacity = String(t)
-      const y = rowCenter(i)
-      icon.style.translate = `0 ${(t - 1) * y * .16}px`
+      icon.style.translate = `0 ${(t - 1) * 14}px`
     })
     root.toggleAttribute('data-ready', p === 1)
-    root.toggleAttribute('data-rest', p === 0)
+    root.toggleAttribute('data-rest', !forming && p === 0)
     nav.style.pointerEvents = p > .88 ? 'auto' : 'none'
   }
 
@@ -94,125 +61,71 @@ export function attachDock(root: HTMLElement, reduced: boolean) {
   function wake() {
     if (reduced) draw()
     else if (!document.hidden && !ticking) {
+      lastTick = performance.now()
       ticking = true
       gsap.ticker.add(tick)
     }
   }
-  function tick(_: number, delta: number) {
-    const dt = Math.min(64, delta)
+  function tick() {
+    // A slow scene frame must not extend the formation or the menu travel.
+    const now = performance.now()
+    const dt = now - lastTick
+    lastTick = now
     const approach = (value: number, target: number, ms: number) =>
-      Math.abs(target - value) < .001 ? target : target + (value - target) * Math.exp(-dt * 3 / ms)
-    surface.progress = clamp01(surface.progress + dt / (open ? 550 : -400))
-    surface.time += dt * Math.PI * 2 / 7000
-    surface.pullX = approach(surface.pullX, targetX, 180)
-    surface.pullY = approach(surface.pullY, targetY, 180)
-    surface.trail = approach(surface.trail, 0, press ? 200 : 350)
-    surface.hoverY = approach(surface.hoverY, targetRowY, 120)
-    surface.bulge = approach(surface.bulge, swelling, 180)
+      Math.abs(target - value) < .01 ? target : target + (value - target) * Math.exp(-dt * 6 / ms)
+    elapsed = Math.min(duration, elapsed + dt)
+    surface.progress = clamp01(surface.progress + dt / (open ? 530 : -380))
+    surface.press = approach(surface.press, pressed, pressed ? 150 : 300)
+    surface.hoverY = approach(surface.hoverY, targetRowY, 180)
+    surface.bulge = approach(surface.bulge, swelling, swelling ? 180 : 300)
     draw()
-    if (surface.progress === 1 && surface.bulge === swelling && surface.hoverY === targetRowY) stop()
-  }
-  function resize() {
-    // Protect the existing top and bottom rails, including Replay.
-    margin = Math.min(innerHeight / 2, innerHeight * .04 + 88)
-    range = innerHeight - margin * 2
-    // When the stage is taller than the window, retain the Replay rail
-    // and let the existing compact list scroll below the close handle.
-    rail = clamp(innerHeight * .04 + 52, 8, Math.max(8, innerHeight - 172))
-    surface.height = Math.min(innerHeight - rail - 8, 378)
-    compact = surface.height < 332
-    surface.pitch = compact ? 44 : (surface.height - 24) / 7
-    nav.toggleAttribute('data-lenis-prevent', compact)
-    place()
-    centerX = root.getBoundingClientRect().left + 30
-    draw()
-  }
-  function resetPull() {
-    targetX = targetY = 0
-  }
-  function blockWheel(e: WheelEvent) {
-    if (!e.ctrlKey) {
-      e.preventDefault()
-      e.stopImmediatePropagation()
-    }
-  }
-  function down(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0 || open) return
-    suppressClick = false
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, start: anchor, time: e.timeStamp }
-    handle.setPointerCapture(e.pointerId)
-    resetPull()
-  }
-  function move(e: PointerEvent) {
-    if (!e.isPrimary || open) return
-    if (press && press.id === e.pointerId) {
-      const dy = e.clientY - press.y
-      if (!suppressClick && Math.hypot(e.clientX - press.x, dy) < 6) return
-      if (!suppressClick) {
-        root.dataset.dragging = ''
-        window.addEventListener('wheel', blockWheel, { passive: false, capture: true })
-      }
-      suppressClick = true
-      const previous = anchor
-      position = clamp01((press.start + dy - margin) / Math.max(1, range))
-      place()
-      const speed = (anchor - previous) / Math.max(8, e.timeStamp - press.time)
-      press.time = e.timeStamp
-      if (!reduced) {
-        surface.pullX = surface.pullY = 0
-        surface.trail = -15 * Math.tanh(speed * .85)
-        draw()
-      }
-      return
-    }
-    if (reduced || e.pointerType === 'touch' || e.buttons) return
-    const x = e.clientX - centerX, y = e.clientY - anchor
-    const distance = Math.hypot(x, y)
-    const strength = (1 - seg(distance, 28, 100)) / Math.max(28, distance)
-    targetX = x * strength
-    targetY = y * strength
-  }
-  function release(e?: PointerEvent) {
-    if (!press || (e && press.id !== e.pointerId)) return
-    if (handle.hasPointerCapture(press.id)) handle.releasePointerCapture(press.id)
-    press = undefined
-    window.removeEventListener('wheel', blockWheel, true)
-    delete root.dataset.dragging
-    if (suppressClick) {
-      try { sessionStorage.setItem(storageKey, String(position)) } catch { /* private browsing */ }
-    }
-  }
-  function visibility() {
-    if (document.hidden) {
-      release()
-      resetPull()
-      stop()
-    } else wake()
+    if (elapsed === duration && surface.progress === Number(open) && surface.press === pressed &&
+        surface.bulge === swelling && surface.hoverY === targetRowY) stop()
   }
 
-  resize()
-  wake()
+  function resize() {
+    surface.height = Math.min(360, innerHeight - root.getBoundingClientRect().top - 16)
+    const available = surface.height - 66
+    pitch = Math.max(44, available / rows.length)
+    nav.style.height = available + 'px'
+    nav.toggleAttribute('data-lenis-prevent', available < 44 * rows.length)
+    alignTips()
+    draw()
+  }
+
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   window.addEventListener('resize', resize, options)
-  window.addEventListener('pointermove', move, options)
-  window.addEventListener('blur', () => { release(); resetPull() }, options)
-  document.addEventListener('pointerleave', resetPull, options)
-  document.addEventListener('visibilitychange', visibility, options)
-  handle.addEventListener('pointerdown', down, options)
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
-    handle.addEventListener(name, release, options)
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : wake(), options)
+  handle.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return
+    press = { x: e.clientX, y: e.clientY }
+    suppressClick = false
+    if (!reduced) pressed = 1.6
+    wake()
+  }, options)
+  window.addEventListener('pointermove', e => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 6) suppressClick = true
+  }, options)
+  function release() {
+    if (!press) return
+    press = null
+    pressed = 0
+    wake()
+  }
+  window.addEventListener('pointerup', release, options)
+  window.addEventListener('pointercancel', release, options)
+  window.addEventListener('blur', release, options)
   nav.addEventListener('scroll', alignTips, options)
-  // Tab takes precedence over a pointer parked on a different icon.
   nav.addEventListener('focusin', () => nav.setAttribute('data-keyboard', ''), options)
   nav.addEventListener('focusout', () => nav.removeAttribute('data-keyboard'), options)
   nav.addEventListener('pointermove', () => nav.removeAttribute('data-keyboard'), options)
   rows.forEach((row, i) => {
     row.addEventListener('pointerenter', () => {
       if (!open || reduced) return
-      targetRowY = rowCenter(i) - nav.scrollTop
+      targetRowY = rowCenter(i)
       if (surface.bulge < .1) surface.hoverY = targetRowY
-      swelling = 4
+      swelling = 2.6
       wake()
     }, options)
     row.addEventListener('pointerleave', () => {
@@ -220,20 +133,21 @@ export function attachDock(root: HTMLElement, reduced: boolean) {
       wake()
     }, options)
   })
+  resize()
+  wake()
 
   return {
     select,
     dragged: () => suppressClick,
     expand(next: boolean) {
       open = next
-      resetPull()
+      if (open) elapsed = duration
       swelling = 0
       if (reduced) surface.progress = Number(open)
       wake()
     },
     dispose() {
       listeners.abort()
-      release()
       stop()
     },
   }

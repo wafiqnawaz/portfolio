@@ -2,75 +2,51 @@ import { mix, seg } from './motion'
 import gsap from 'gsap'
 
 const flow = gsap.parseEase('power3.inOut')
+const smooth = gsap.parseEase('sine.inOut')
 
 export interface Surface {
   progress: number
-  time: number
-  pullX: number
-  pullY: number
-  trail: number
+  formationMs: number
+  press: number
   height: number
-  pitch: number
-  offset: number
   hoverY: number
   bulge: number
 }
 
-// Both sides run from the upper crown to the lower one. Each chapter
-// shares its waist with the next. The close slot stays at the drag anchor.
+// The four elliptical arcs meet the walls with vertical tangents. In the
+// absence of interaction the walls are literal straight SVG line segments.
 export function dockContour(s: Surface) {
-  // Stretch before widening so the six ripples never bunch up on the orb.
-  const rise = flow(seg(s.progress, .16, .86))
-  const reach = rise * rise
-  const pinch = .085 * Math.sin(Math.PI * seg(s.progress, 0, .26))
-  const pull = Math.hypot(s.pullX, s.pullY)
-  const half = s.height / 2
-  const cap = Math.min(36, half / 2)
-  const bow = 5 * Math.sin(Math.PI * rise)
+  const ms = s.formationMs
+  const bead = smooth(seg(ms, 0, 180))
+  const grow = smooth(seg(ms, 180, 420))
+  const settle = smooth(seg(ms, 420, 650))
+  const tension = grow - settle
+  const radius = 2 + 5 * bead + 18 * grow
+  const extend = flow(seg(s.progress, .13, .87))
+  const pinch = Math.sin(Math.PI * seg(s.progress, 0, .26))
+  const pull = 4 * extend * (1 - extend)
+  const w = mix(radius - 1.5 * tension - 2 * pinch - s.press, 31, extend)
+  const rx = w - 3 * extend
+  const ry = mix(radius + 1.8 * tension - 2 * pinch - s.press, 28, extend)
+  const top = mix(-ry, -25, extend)
+  const bottom = mix(ry, s.height - 25, extend)
+  const a = top + ry, b = bottom - ry
+  const arc = (x: number, y: number) => `A${rx} ${ry} 0 0 1 ${x} ${y}`
 
-  function side(sign: number) {
-    function point(angle: number, width: number, y: number) {
-      const a = (sign === 1 ? angle : 180 - angle) * Math.PI / 180
-      const dx = Math.cos(a), dy = Math.sin(a)
-      const wave = .026 * Math.sin(3 * a + s.time) + .014 * Math.cos(2 * a - .83 * s.time)
-      const toward = Math.max(0, dx * s.pullX + dy * s.pullY)
-      const tail = Math.max(0, dy * s.trail) * dy * dy
-      const r = 30 * (1 + wave - pinch + .07 * pull) + 5.9 * toward ** 2 + tail
-      const x = sign * width - bow * (1 - (y / half) ** 2)
-      return [mix(dx * r, x, reach), mix(dy * r, y + s.offset, rise)]
-    }
-
-    const points = [
-      point(-90, 0, -half), point(-75, 22, -half + cap * .22),
-      point(-62, 33, -half + cap * .61),
-    ]
-    for (let i = 0; i <= 24; i++) {
-      const y = (i / 12 - 1) * (half - cap)
-      const distance = y + s.offset
-      const ripple = 1.4 * Math.cos(2 * Math.PI * y / s.pitch)
-      const waist = 6 * Math.exp(-((distance / 32) ** 2))
-      const swell = s.bulge * Math.exp(-(((distance - s.hoverY) / 27) ** 2))
-      points.push(point(-54 + i * 4.5, 34.6 + ripple - waist + swell, y))
-    }
-    points.push(point(62, 33, half - cap * .61), point(75, 22, half - cap * .22), point(90, 0, half))
-    return points
+  function wall(sign: number) {
+    const start = sign > 0 ? a : b
+    const end = sign > 0 ? b : a
+    const x = sign * w
+    if (!pull && !s.bulge) return `L${x} ${end}`
+    // Both halves of a swell have zero slope at the peak and shoulders.
+    const y = mix((a + b) / 2, Math.max(a, Math.min(b, s.hoverY)), extend * (1 - pull))
+    const spread = mix((b - a) / 2, 36, extend * (1 - pull))
+    const near = y - sign * Math.min(spread, Math.abs(y - start))
+    const far = y + sign * Math.min(spread, Math.abs(y - end))
+    const peak = x + sign * (s.bulge * extend - 4 * pull)
+    const m = (near + y) / 2, n = (far + y) / 2
+    return `L${x} ${near}C${x} ${m} ${peak} ${m} ${peak} ${y}C${peak} ${n} ${x} ${n} ${x} ${far}L${x} ${end}`
   }
 
-  // Preserve the same continuous cubic topology throughout the morph.
-  const points = [...side(1), ...side(-1).slice(1, -1).reverse()]
-  const n = points.length
-  const span = (p: number[], q: number[]) => Math.hypot(q[0] - p[0], q[1] - p[1])
-  let path = 'M' + points[0]
-  for (let i = 0; i < n; i++) {
-    const a = points[(i + n - 1) % n], b = points[i]
-    const c = points[(i + 1) % n], d = points[(i + 2) % n]
-    const length = span(b, c)
-    const u = length / (3 * (span(a, b) + length))
-    const v = length / (3 * (span(c, d) + length))
-    path += 'C' + [
-      b[0] + (c[0] - a[0]) * u, b[1] + (c[1] - a[1]) * u,
-      c[0] - (d[0] - b[0]) * v, c[1] - (d[1] - b[1]) * v, ...c,
-    ].map(value => value.toFixed(2)).join(' ')
-  }
-  return path + 'Z'
+  return `M${w - rx} ${top}${arc(w, a)}${wall(1)}${arc(w - rx, bottom)}H${rx - w}${arc(-w, b)}${wall(-1)}${arc(rx - w, top)}Z`
 }

@@ -95,14 +95,25 @@ export const RECORDS_SCROLL_CONFIG = {
 } as const
 
 export const BEYOND_SCROLL_CONFIG = {
-  /** Desktop scroll distance reserved for Milestone 04 Beyond the Terminal (vh). */
-  scrollSegmentVh: 150,
-  /** Maximum restrained horizontal skew during active pointer drag (degrees). */
-  maxDragSkewDeg: 3.25,
-  stiffness: 288,
-  damping: 29,
-  /** Maximum SVG displacement scale during active pointer drag (px). */
-  maxDragDisplacementPx: 26,
+  /**
+   * Desktop scroll distance reserved for Milestone 04 Side Quests (vh).
+   * Entry/gate completes at 0.20 (19vh); settled exploration hold spans 0.20–1.00 (76vh).
+   */
+  scrollSegmentVh: 95,
+  entryStart: .10,
+  entryEnd: .20,
+  tileWidthAt1440: 422,
+  gapPx: 24,
+  edgeBend: .34,
+  hoverScale: 1.018,
+  deadZone: .33,
+  speed: 290,
+  accelerateMs: 150,
+  decelerateMs: 210,
+  openDurationMs: 750,
+  closeDurationMs: 550,
+  textRevealDelayMs: 420,
+  textRevealDurationMs: 280,
 } as const
 
 export const CONTACT_VH = 110

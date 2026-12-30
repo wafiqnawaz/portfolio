@@ -66,68 +66,6 @@ export const FEATURED_WORK = {
   },
 } as const
 
-export interface InterestEntry {
-  readonly id: 'fashion' | 'bikes' | 'films' | 'gaming' | 'photography' | 'design'
-  readonly index: string
-  readonly frameCode: string
-  readonly title: string
-  readonly observation: string
-  readonly placeholderLabel: string
-}
-
-export const INTEREST_ENTRIES: readonly InterestEntry[] = [
-  {
-    id: 'fashion',
-    index: '01',
-    frameCode: '01A',
-    title: 'Fashion',
-    observation: 'I notice the cut of a coat first, then how it moves.',
-    placeholderLabel: 'FASHION // PHOTO PENDING',
-  },
-  {
-    id: 'bikes',
-    index: '02',
-    frameCode: '02A',
-    title: 'Bikes',
-    observation: 'I like seeing how the machine fits the rider.',
-    placeholderLabel: 'BIKES // PHOTO PENDING',
-  },
-  {
-    id: 'films',
-    index: '03',
-    frameCode: '03A',
-    title: 'Films',
-    observation: 'I keep thinking about the pause before a cut.',
-    placeholderLabel: 'FILMS // PHOTO PENDING',
-  },
-  {
-    id: 'gaming',
-    index: '04',
-    frameCode: '04A',
-    title: 'Gaming',
-    observation: 'I notice the split second between a button press and a response.',
-    placeholderLabel: 'GAMING // PHOTO PENDING',
-  },
-  {
-    id: 'photography',
-    index: '05',
-    frameCode: '05A',
-    title: 'Photography',
-    observation: 'I like the moment a shadow becomes the subject.',
-    placeholderLabel: 'PHOTOGRAPHY // PHOTO PENDING',
-  },
-  {
-    id: 'design',
-    index: '06',
-    frameCode: '06A',
-    title: 'Design',
-    observation: 'I keep taking things out until the hierarchy is clear.',
-    placeholderLabel: 'DESIGN // PHOTO PENDING',
-  },
-] as const
-
-export const INTERESTS: readonly string[] = INTEREST_ENTRIES.map((i) => i.title)
-
 export const CONTACTS: readonly ContactEntry[] = [
   {
     id: 'outlook',

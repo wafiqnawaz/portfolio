@@ -1,7 +1,7 @@
-import { plates } from '../../config/art'
 import { useEffect, useRef, useState } from 'react'
 import { collections, sampleMode } from '../../config/archive'
-import { FEATURED_WORK as entry, CONTACTS, FACTS, INTEREST_ENTRIES, SUBJECT } from '../../config/content'
+import { FEATURED_WORK as entry, CONTACTS, FACTS, SUBJECT } from '../../config/content'
+import { INTEREST_IMAGES, SIDE_QUESTS_COPY } from '../../config/interests'
 import smallPortrait from '../../assets/portrait-small.webp'
 import '../../styles/mobile.css'
 
@@ -207,18 +207,29 @@ export function MobilePortfolio() {
                 <span className="m-section-index">05</span>
               </div>
 
-              <span className="m-caption">AI illustrations</span>
-              <ul className="m-interests">
-                {INTEREST_ENTRIES.map((item) => (
-                  <li key={item.id}>
-                    <img width="452" height="564" loading="lazy" src={plates[item.id]} alt="" />
-                    <div>
+              <span className="m-caption">{SIDE_QUESTS_COPY.placeholderFlag} · Tap a photograph to read</span>
+              <div className="m-sidequests">
+                {INTEREST_IMAGES.map((item) => (
+                  <details className="m-sq-item" key={item.id}>
+                    <summary className="m-sq-summary" aria-label={`Inspect ${item.title}`}>
+                      <img
+                        src={item.src}
+                        width={item.width}
+                        height={item.height}
+                        loading="lazy"
+                        decoding="async"
+                        alt={item.alt}
+                        style={{ objectPosition: item.objectPosition ?? '50% 50%' }}
+                      />
+                    </summary>
+                    <div className="m-sq-body">
                       <h3>{item.title}</h3>
-                      <p>{item.observation}</p>
+                      <p>{item.description}</p>
+                      {item.credit && <p className="m-sq-credit">{item.credit}</p>}
                     </div>
-                  </li>
+                  </details>
                 ))}
-              </ul>
+              </div>
             </section>
 
             <section id="contact" className="m-section" aria-labelledby="m-head-contact">

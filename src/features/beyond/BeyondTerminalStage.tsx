@@ -1,123 +1,572 @@
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { INTEREST_ENTRIES as items } from '../../config/content'
-import { plates } from '../../config/art'
-import { liquidDrag } from './LiquidDrag'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import gsap from 'gsap'
+import { BEYOND_SCROLL_CONFIG as CFG } from '../../config/briefing'
+import { INTEREST_IMAGES, SIDE_QUESTS_COPY, type InterestImage } from '../../config/interests'
+import {
+  buildGalleryLayout,
+  createInfiniteGallery,
+  type GalleryController,
+  type GalleryLayout,
+  type SlotSnapshot,
+} from './infiniteGallery'
 
 export interface BeyondTerminalHandle {
   applyProgress: (p: number, close?: number) => void
   pause: () => void
+  isExpanded: () => boolean
 }
-export const BeyondTerminalStage = forwardRef<BeyondTerminalHandle, { reducedMotion: boolean }>(
-  function BeyondTerminalStage({ reducedMotion }, ref) {
-    const root = useRef<HTMLElement>(null),
-      strip = useRef<HTMLDivElement>(null)
-    const motion = useRef<ReturnType<typeof liquidDrag> | null>(null)
-    const [inView, setInView] = useState(false)
-    const [index, setIndex] = useState(0),
-      [shown, setShown] = useState(false),
-      [loaded, setLoaded] = useState(false)
-    const current = useRef(0)
-    function select(i: number) {
-      current.current = i
-      setIndex(i)
+
+interface ExpandedState {
+  image: InterestImage
+  slotIndex: number
+  phase: 'opening' | 'open' | 'closing'
+}
+
+function computeExpandedRect(image: InterestImage, vw: number, vh: number) {
+  const gutter = Math.min(68, vw * .04)
+  const storyWidth = Math.min(424, vw * .29)
+  const ratio = image.width / image.height
+  const width = Math.min(vw * .90 - storyWidth - gutter, vh * .82 * ratio)
+  const height = width / ratio
+  // Centre the actual print and its copy together, including narrow portraits.
+  const left = (vw - width - gutter - storyWidth) / 2
+  return { left, top: (vh - height) / 2, width, height, gutter, storyWidth }
+}
+
+// The wall and the dialog share a perspective origin. Reuse the tile's
+// pre-projection box so the flight never applies the lens twice.
+function sourcePose(s: SlotSnapshot) {
+  return {
+    left: s.left, top: s.top, width: s.width, height: s.height,
+    rotationX: s.rotX, rotationY: s.rotY, z: s.tz, scale: s.scale,
+    autoRound: false,
+  }
+}
+
+export const BeyondTerminalStage = forwardRef<
+  BeyondTerminalHandle,
+  { reducedMotion: boolean; onExpandedChange?: (expanded: boolean) => void }
+>(function BeyondTerminalStage({ reducedMotion, onExpandedChange }, ref) {
+  const rootRef = useRef<HTMLElement>(null)
+  const wallRef = useRef<HTMLDivElement>(null)
+  const tileRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const veilRef = useRef<HTMLDivElement>(null)
+  const flightRef = useRef<HTMLDivElement>(null)
+  const storyRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
+
+  const galleryRef = useRef<GalleryController | null>(null)
+  const flightTlRef = useRef<gsap.core.Timeline | null>(null)
+  const savedCameraRef = useRef<{ x: number; y: number } | null>(null)
+  const openSnapshotRef = useRef<SlotSnapshot | null>(null)
+  const restoreFocusSlotRef = useRef<number | null>(null)
+  const expandedRef = useRef<ExpandedState | null>(null)
+  const shownRef = useRef(false)
+  const loadedRef = useRef(false)
+
+  const [loaded, setLoaded] = useState(false)
+  const [shown, setShown] = useState(false)
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window === 'undefined' ? 1440 : window.innerWidth,
+    h: typeof window === 'undefined' ? 900 : window.innerHeight,
+  }))
+  const [expanded, setExpanded] = useState<ExpandedState | null>(null)
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({})
+
+  const layout: GalleryLayout = useMemo(
+    () => buildGalleryLayout(INTEREST_IMAGES, viewport.w, viewport.h),
+    [viewport.w, viewport.h],
+  )
+
+  useLayoutEffect(() => { expandedRef.current = expanded }, [expanded])
+
+  const notifyExpanded = useCallback(
+    (next: boolean) => {
+      onExpandedChange?.(next)
+    },
+    [onExpandedChange],
+  )
+
+  const restoreSourceTileVisibility = useCallback(() => {
+    tileRefs.current.forEach((el) => {
+      if (el) el.style.opacity = ''
+    })
+  }, [])
+
+  const finishCloseImmediate = useCallback(() => {
+    flightTlRef.current?.kill()
+    flightTlRef.current = null
+    const prevSlot = expandedRef.current?.slotIndex ?? openSnapshotRef.current?.slotIndex
+    const savedCam = savedCameraRef.current
+    savedCameraRef.current = null
+    openSnapshotRef.current = null
+    restoreSourceTileVisibility()
+    if (wallRef.current) {
+      wallRef.current.style.opacity = ''
+      wallRef.current.style.filter = ''
     }
-    useImperativeHandle(ref, () => ({
-      applyProgress(p, close = 0) {
-        const gate = reducedMotion ? Number(p >= 0.1) : Math.min(1, Math.max(0, (p - 0.09) / 0.11))
-        const stage = root.current!
-        if (p > 0) setLoaded(true)
-        setInView(gate > 0 && close < 1)
-        setShown(gate === 1 && close === 0)
-        stage.style.visibility = gate && close < 1 ? 'visible' : 'hidden'
-        stage.style.clipPath = close
-          ? `circle(${(1 - close) * 72}vmax at 50% 50%)`
-          : gate === 1
-            ? 'none'
-            : `inset(${48 * (1 - gate ** 0.75)}% 0 round 50% ${(1 - gate) * 5}%)`
+    if (savedCam && galleryRef.current) {
+      galleryRef.current.setCamera(savedCam.x, savedCam.y)
+    }
+    galleryRef.current?.unfreeze()
+    expandedRef.current = null
+    setExpanded(null)
+    notifyExpanded(false)
+    if (typeof prevSlot === 'number' && shownRef.current) {
+      restoreFocusSlotRef.current = prevSlot
+    }
+  }, [notifyExpanded, restoreSourceTileVisibility])
+
+  // Restore focus only AFTER React removes `inert` from `.sq-wall`.
+  useEffect(() => {
+    if (expanded !== null || restoreFocusSlotRef.current === null) return
+    const slot = restoreFocusSlotRef.current
+    if (shownRef.current) tileRefs.current[slot]?.focus({ preventScroll: true })
+    restoreFocusSlotRef.current = null
+  }, [expanded])
+
+  const openPhoto = useCallback(
+    (snapshot: SlotSnapshot) => {
+      if (!shownRef.current) return
+      const image = INTEREST_IMAGES[snapshot.imageIndex]
+      const api = galleryRef.current
+      if (!image || !api) return
+
+      if (expandedRef.current) return
+      savedCameraRef.current = api.getCamera()
+      openSnapshotRef.current = snapshot
+      api.freeze()
+      notifyExpanded(true)
+      expandedRef.current = { image, slotIndex: snapshot.slotIndex, phase: 'opening' }
+      setExpanded(expandedRef.current)
+    },
+    [notifyExpanded],
+  )
+
+  const closePhoto = useCallback(() => {
+    const cur = expandedRef.current
+    if (!cur || cur.phase === 'closing') return
+    const api = galleryRef.current
+    const flight = flightRef.current
+    const veil = veilRef.current
+    const story = storyRef.current
+    const wall = wallRef.current
+
+    if (reducedMotion || !api || !flight || !veil || !story) {
+      finishCloseImmediate()
+      return
+    }
+
+    // Kill any in-flight open tween and animate smoothly from current interpolated geometry.
+    flightTlRef.current?.kill()
+    const source = openSnapshotRef.current
+    if (!source) {
+      finishCloseImmediate()
+      return
+    }
+
+    setExpanded({ ...cur, phase: 'closing' })
+    const dur = CFG.closeDurationMs / 1000
+    const tl = gsap.timeline({
+      onComplete: () => {
+        flightTlRef.current = null
+        finishCloseImmediate()
       },
-      pause() {
-        motion.current?.stop()
-        select(0)
+    })
+    tl.to(story, { opacity: 0, y: 10, duration: Math.min(0.18, dur * 0.35), ease: 'power2.in' }, 0)
+    tl.to(flight, { ...sourcePose(source), duration: dur, ease: 'power3.inOut' }, 0)
+    tl.to(veil, { opacity: 0, duration: dur * 0.85, ease: 'power2.inOut' }, 0.04)
+    if (wall) {
+      tl.to(wall, { opacity: 1, filter: 'saturate(1)', duration: dur * 0.85, ease: 'power2.inOut' }, 0.04)
+    }
+    flightTlRef.current = tl
+  }, [finishCloseImmediate, reducedMotion])
+
+  // Drive shared-element open choreography when `expanded` mounts in 'opening'.
+  useLayoutEffect(() => {
+    if (!expanded || expanded.phase !== 'opening') return
+    const flight = flightRef.current
+    const veil = veilRef.current
+    const story = storyRef.current
+    const wall = wallRef.current
+    const sourceBtn = tileRefs.current[expanded.slotIndex]
+    const snap = openSnapshotRef.current
+    if (!flight || !veil || !story || !snap) return
+
+    closeBtnRef.current?.focus({ preventScroll: true })
+    // Hide the source tile immediately so zero duplicate photograph is visible.
+    if (sourceBtn) sourceBtn.style.opacity = '0'
+
+    const dest = computeExpandedRect(expanded.image, window.innerWidth, window.innerHeight)
+
+    if (reducedMotion) {
+      flight.style.left = `${dest.left.toFixed(2)}px`
+      flight.style.top = `${dest.top.toFixed(2)}px`
+      flight.style.width = `${dest.width.toFixed(2)}px`
+      flight.style.height = `${dest.height.toFixed(2)}px`
+      flight.style.transform = 'none'
+      veil.style.opacity = '1'
+      if (wall) wall.style.opacity = '0.14'
+      gsap.set(story, { opacity: 1 })
+      setExpanded((cur) => (cur && cur.phase === 'opening' ? { ...cur, phase: 'open' } : cur))
+      closeBtnRef.current?.focus({ preventScroll: true })
+      return
+    }
+
+    gsap.set(flight, sourcePose(snap))
+    gsap.set(veil, { opacity: 0 })
+    gsap.set(story, { opacity: 0, y: 14 })
+
+    const openDur = CFG.openDurationMs / 1000
+    const tl = gsap.timeline({
+      onComplete: () => {
+        flightTlRef.current = null
+        setExpanded((cur) => (cur && cur.phase === 'opening' ? { ...cur, phase: 'open' } : cur))
+        closeBtnRef.current?.focus({ preventScroll: true })
       },
-    }))
-    useLayoutEffect(() => {
-      if (!inView) return
-      const api = liquidDrag(strip.current!, current.current, reducedMotion, select)
-      motion.current = api
-      return () => {
-        api.stop()
-        api.dispose()
-        motion.current = null
-      }
-    }, [inView, reducedMotion])
-    useLayoutEffect(() => {
-      if (!shown) {
-        motion.current?.stop()
-        return
-      }
-      const key = (e: KeyboardEvent) => {
-        if (e.altKey || e.ctrlKey || e.metaKey) return
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    })
+
+    tl.to(flight, {
+      left: dest.left, top: dest.top, width: dest.width, height: dest.height,
+      rotationX: 0, rotationY: 0, z: 0, scale: 1, duration: openDur, ease: 'power3.inOut',
+    }, 0)
+    tl.to(veil, { opacity: 1, duration: openDur * 0.8, ease: 'power2.out' }, 0)
+    if (wall) {
+      tl.to(
+        wall,
+        { opacity: 0.14, filter: 'saturate(0.2)', duration: openDur * 0.78, ease: 'power2.out' },
+        0,
+      )
+    }
+    tl.to(
+      story,
+      {
+        opacity: 1,
+        y: 0,
+        duration: CFG.textRevealDurationMs / 1000,
+        ease: 'power3.out',
+      },
+      CFG.textRevealDelayMs / 1000,
+    )
+    flightTlRef.current = tl
+  }, [expanded?.image.id, expanded?.slotIndex, expanded?.phase === 'opening', reducedMotion])
+
+  // Keep expanded photo cleanly fitted if viewport resizes while open.
+  useEffect(() => {
+    if (!expanded || expanded.phase !== 'open' || !flightRef.current) return
+    const dest = computeExpandedRect(expanded.image, viewport.w, viewport.h)
+    const flight = flightRef.current
+    flight.style.left = `${dest.left.toFixed(2)}px`
+    flight.style.top = `${dest.top.toFixed(2)}px`
+    flight.style.width = `${dest.width.toFixed(2)}px`
+    flight.style.height = `${dest.height.toFixed(2)}px`
+    flight.style.transform = 'none'
+  }, [expanded, viewport.w, viewport.h])
+
+  // Keep focus in the story. Wheel input still belongs to the master timeline.
+  useEffect(() => {
+    if (!expanded) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        closePhoto()
+      } else if (
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'PageUp' ||
+        e.key === 'PageDown' ||
+        e.key === ' '
+      ) {
+        // Prevent background page scrolling via keys while reading a photograph.
+        const active = document.activeElement
+        if (e.key === ' ' && active === closeBtnRef.current) return
+        e.preventDefault()
+      } else if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        )
+        if (!focusables.length) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
           e.preventDefault()
-          motion.current?.go(current.current + (e.key === 'ArrowLeft' ? -1 : 1))
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
         }
       }
-      window.addEventListener('keydown', key)
-      return () => window.removeEventListener('keydown', key)
-    }, [shown, reducedMotion])
-    const item = items[index]
-    return (
-      <section ref={root} className="beyond" aria-label="Interests" inert={!shown} aria-hidden={!shown}>
-        <div className={'ghost ' + item.id} aria-hidden="true" key={item.id}>
-          {item.title}
-        </div>
-        <div ref={strip} className="strip" aria-hidden="true">
-          <svg width="0" height="0">
-            <defs>
-              {items.map((it, i) => (
-                <clipPath id={'film' + i} key={it.id} clipPathUnits="objectBoundingBox">
-                  <path d="M0 0H1V1H0Z" />
-                </clipPath>
-              ))}
-            </defs>
-          </svg>
-          {items.map((it, i) => (
-            <figure
-              key={it.id}
-              className={it.id}
-              style={{ transform: `translate(-50%,-50%) translateX(${i * 100}%)` }}
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [expanded, closePhoto])
+
+  // Track viewport resizes cleanly.
+  useEffect(() => {
+    const onResize = () => {
+      if (expandedRef.current) finishCloseImmediate()
+      setViewport({ w: window.innerWidth, h: window.innerHeight })
+    }
+    window.addEventListener('resize', onResize, { passive: true })
+    return () => window.removeEventListener('resize', onResize)
+  }, [finishCloseImmediate])
+
+  // Mount infinite gallery controller once the wall element is in view.
+  useLayoutEffect(() => {
+    const wall = wallRef.current
+    if (!wall) return
+    const api = createInfiniteGallery(wall, {
+      onSelect: openPhoto,
+    })
+    galleryRef.current = api
+    return () => {
+      api.dispose()
+      galleryRef.current = null
+    }
+  }, [openPhoto])
+
+  useLayoutEffect(() => {
+    const api = galleryRef.current
+    if (!api) return
+    api.setLayout(layout, tileRefs.current)
+  }, [layout])
+
+  useLayoutEffect(() => {
+    galleryRef.current?.setReducedMotion(reducedMotion)
+  }, [reducedMotion])
+
+  useLayoutEffect(() => {
+    galleryRef.current?.setActive(shown)
+  }, [shown])
+
+  // Keyboard panning with Arrow keys when focused in the gallery wall (closed state).
+  useEffect(() => {
+    if (!shown || expanded) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      const step = 110
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        galleryRef.current?.panBy(-step, 0)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        galleryRef.current?.panBy(step, 0)
+      } else if (e.key === 'ArrowUp' && document.activeElement?.closest('.sq-wall')) {
+        e.preventDefault()
+        galleryRef.current?.panBy(0, -step)
+      } else if (e.key === 'ArrowDown' && document.activeElement?.closest('.sq-wall')) {
+        e.preventDefault()
+        galleryRef.current?.panBy(0, step)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [shown, expanded])
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      applyProgress(p: number, close = 0) {
+        const stage = rootRef.current!
+        if (p > 0 && !loadedRef.current) {
+          loadedRef.current = true
+          setLoaded(true)
+        }
+        const entry = reducedMotion ? Number(p >= CFG.entryStart)
+          : Math.min(1, Math.max(0, (p - CFG.entryStart) / (CFG.entryEnd - CFG.entryStart)))
+        const visible = entry > 0 && close < 1
+        const interactive = entry === 1 && close === 0
+        if (shownRef.current !== interactive) {
+          shownRef.current = interactive
+          galleryRef.current?.setActive(interactive)
+          if (!interactive && expandedRef.current) finishCloseImmediate()
+          setShown(interactive)
+        }
+
+        // A child can override visibility:hidden. Remove the entire paint
+        // tree at either boundary, even on a direct jump past the transition.
+        const style = stage.style
+        if (!visible && style.display === 'none') return
+        stage.inert = !interactive
+        style.display = visible ? 'block' : 'none'
+        style.visibility = visible ? 'visible' : 'hidden'
+        style.pointerEvents = interactive ? 'auto' : 'none'
+        style.zIndex = !visible ? '0' : close ? '13' : '10'
+        const develop = entry * entry * (3 - 2 * entry)
+        style.opacity = visible ? '1' : '0'
+        const aperture = develop * (1 - close)
+        style.clipPath = visible && aperture < 1
+          ? `circle(${aperture * Math.hypot(stage.clientWidth, stage.clientHeight) / 2}px at 50% 50%)`
+          : 'none'
+        style.setProperty('--depth-in', String(1 - develop))
+        style.setProperty('--eclipse', String(close))
+      },
+      pause() {
+        galleryRef.current?.setActive(false)
+        if (expandedRef.current) finishCloseImmediate()
+      },
+      isExpanded: () => Boolean(expandedRef.current),
+    }),
+    [finishCloseImmediate, reducedMotion],
+  )
+
+  // Ensure flight timeline is cleaned up on unmount.
+  useEffect(() => {
+    return () => {
+      flightTlRef.current?.kill()
+      flightTlRef.current = null
+    }
+  }, [])
+
+  const isExpanded = Boolean(expanded)
+  const storyCopyStyle = useMemo(() => {
+    if (!expanded) return undefined
+    const { left, width, gutter, storyWidth } = computeExpandedRect(expanded.image, viewport.w, viewport.h)
+    return {
+      left: `${Math.round(left + width + gutter)}px`,
+      width: `${storyWidth}px`,
+    }
+  }, [expanded, viewport.w, viewport.h])
+
+  return (
+    <section
+      ref={rootRef}
+      className="beyond"
+      aria-label="Side Quests — Beyond the Terminal"
+      inert={!shown}
+      aria-hidden={!shown}
+      data-expanded={isExpanded ? 'true' : 'false'}
+    >
+      <div
+        ref={wallRef}
+        className="sq-wall"
+        role="group"
+        aria-label="Photographs. Move to explore, use arrow keys to pan, or Tab and Enter to inspect."
+        inert={isExpanded}
+      >
+        {layout.slots.map((slot) => {
+          const failed = failedIds[slot.image.id]
+          return (
+            <button
+              key={`${slot.col}-${slot.row}`}
+              ref={(el) => {
+                tileRefs.current[slot.slotIndex] = el
+              }}
+              type="button"
+              className="sq-tile"
+              data-slot-index={slot.slotIndex}
+              data-image-id={slot.image.id}
+              data-primary={slot.isPrimary ? 'true' : undefined}
+              tabIndex={slot.isPrimary && !isExpanded ? 0 : -1}
+              aria-hidden={slot.isPrimary ? undefined : true}
+              aria-label={slot.isPrimary ? `Inspect ${slot.image.title}` : undefined}
+              onFocus={(event) => {
+                if (slot.isPrimary && !isExpanded && restoreFocusSlotRef.current === null && event.currentTarget.matches(':focus-visible')) {
+                  galleryRef.current?.centerSlot(slot.slotIndex)
+                }
+              }}
+              style={{
+                width: `${slot.width}px`,
+                height: `${slot.height}px`,
+              }}
             >
-              <div style={{ clipPath: `url(#film${i})` }}>
-                {loaded && <img draggable={false} alt="" src={plates[it.id]} />}
+              {loaded && !failed ? (
+                <img
+                  src={slot.image.src}
+                  alt={slot.isPrimary ? slot.image.alt : ''}
+                  width={slot.image.width}
+                  height={slot.image.height}
+                  draggable={false}
+                  decoding="async"
+                  style={{ objectPosition: slot.image.objectPosition ?? '50% 50%' }}
+                  onError={() =>
+                    setFailedIds((prev) =>
+                      prev[slot.image.id] ? prev : { ...prev, [slot.image.id]: true },
+                    )
+                  }
+                />
+              ) : loaded && failed ? (
+                <span className="sq-fallback">
+                  <strong>{slot.image.title}</strong>
+                  <span>{slot.image.alt}</span>
+                </span>
+              ) : null}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="sq-edge-bottom" aria-hidden="true">
+        <p className="sq-instruction">{SIDE_QUESTS_COPY.instruction}</p>
+      </div>
+
+      {expanded && (
+        <div
+          ref={dialogRef}
+          className="sq-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sq-story-title"
+          aria-describedby="sq-story-desc"
+        >
+          <div
+            ref={veilRef}
+            className="sq-veil"
+            aria-hidden="true"
+            onClick={closePhoto}
+          />
+          <div ref={flightRef} className="sq-flight">
+            {!failedIds[expanded.image.id] ? (
+              <img
+                src={expanded.image.src}
+                alt={expanded.image.alt}
+                width={expanded.image.width}
+                height={expanded.image.height}
+                draggable={false}
+                style={{ objectPosition: expanded.image.objectPosition ?? '50% 50%' }}
+              />
+            ) : (
+              <div className="sq-fallback sq-fallback-expanded">
+                <strong>{expanded.image.title}</strong>
+                <span>{expanded.image.alt}</span>
               </div>
-            </figure>
-          ))}
-        </div>
-        <div className="caption" aria-live="polite">
-          <div key={index}>
-            <h2>{item.title}</h2>
-            <p>{item.observation}</p>
+            )}
           </div>
-          <nav aria-label="Select interest">
+          <div
+            ref={storyRef}
+            className="sq-story"
+            style={storyCopyStyle}
+          >
+            <span className="sq-story-flag">{SIDE_QUESTS_COPY.placeholderFlag}</span>
+            <h2 id="sq-story-title">{expanded.image.title.replace(/^Placeholder \d+ · /, '')}</h2>
+            <p id="sq-story-desc">{expanded.image.description}</p>
+            {expanded.image.credit && <p className="sq-story-credit">{expanded.image.credit}</p>}
             <button
-              aria-label="Previous interest"
-              aria-disabled={!index}
-              onClick={() => motion.current?.go(index - 1)}
+              ref={closeBtnRef}
+              type="button"
+              className="sq-close"
+              onClick={closePhoto}
+              aria-label={SIDE_QUESTS_COPY.closeLabel}
             >
-              ←
+              <span aria-hidden="true">×</span>
+              <span>Close</span>
             </button>
-            <span>{item.index} / 06</span>
-            <button
-              aria-label="Next interest"
-              aria-disabled={index === items.length - 1}
-              onClick={() => motion.current?.go(index + 1)}
-            >
-              →
-            </button>
-          </nav>
+          </div>
         </div>
-        <div className="credit">DRAG ↔　/　AI ILLUSTRATIONS</div>
-      </section>
-    )
-  },
-)
+      )}
+    </section>
+  )
+})

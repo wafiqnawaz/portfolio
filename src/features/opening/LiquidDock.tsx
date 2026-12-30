@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { attachDock } from './dockMotion'
+import { attachDock, type DockEntrance } from './dockMotion'
 import type { ActiveChapter } from './handoff'
 import './liquidDock.css'
 
@@ -16,11 +16,13 @@ const icons: Record<ActiveChapter, string> = {
 interface DockProps {
   chapters: readonly (readonly [ActiveChapter, string, number])[]
   chapter: ActiveChapter
+  entrance: DockEntrance
   reduced: boolean
   jump: (vh: number) => void
 }
 
-export function LiquidDock({ chapters, chapter, reduced, jump }: DockProps) {
+export function LiquidDock({ chapters, chapter, entrance, reduced, jump }: DockProps) {
+  const initial = useRef(entrance)
   const root = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const motion = useRef<ReturnType<typeof attachDock> | null>(null)
@@ -33,7 +35,8 @@ export function LiquidDock({ chapters, chapter, reduced, jump }: DockProps) {
   }
 
   useLayoutEffect(() => {
-    const dock = attachDock(root.current!, reduced)
+    if (reduced) initial.current = 'immediate'
+    const dock = attachDock(root.current!, reduced, initial.current)
     motion.current = dock
     return () => dock.dispose()
   }, [reduced])
@@ -80,7 +83,7 @@ export function LiquidDock({ chapters, chapter, reduced, jump }: DockProps) {
         <defs>
           <path id="dock-skin" />
           <clipPath id="dock-inside"><use href="#dock-skin" /></clipPath>
-          <clipPath id="dock-lens"><use href="#dock-skin" transform="translate(50 360)" /></clipPath>
+          <clipPath id="dock-lens"><use href="#dock-skin" transform="translate(40 40)" /></clipPath>
           <linearGradient id="dock-rim" x1=".05" y1="0" x2=".95" y2="1">
             <stop stopColor="var(--snow-white)" />
             <stop offset=".22" stopColor="var(--glint)" stopOpacity=".38" />

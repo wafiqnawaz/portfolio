@@ -3,6 +3,7 @@ import { useIndiaOverlay } from './useIndiaOverlay'
 import { clamp01, seg, easeOut, easeInOut, mix } from './motion'
 import { OpenChannel, type ChannelHandle } from '../contact/OpenChannel'
 import { LiquidDock } from './LiquidDock'
+import type { DockEntrance } from './dockMotion'
 import { useMasterTimeline } from './useMasterTimeline'
 import { projectGeoToOrthoScreen, projectGeoToScreen } from '../globe/globeMath'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -71,7 +72,9 @@ export function OpeningExperience() {
   const heroOverlayRef = useRef<HTMLDivElement>(null)
   const exploreWrapRef = useRef<HTMLDivElement>(null)
 
+  const [dockEntrance, setDockEntrance] = useState<DockEntrance>('form')
   const [reading, setReading] = useState(false)
+  const [photoExpanded, setPhotoExpanded] = useState(false)
   useEffect(() => {
     const archive = stageRef.current!.querySelector<HTMLElement>('.archive')!
     const sync = () => setReading(archive.dataset.mode === 'reader' && !archive.inert)
@@ -80,6 +83,10 @@ export function OpeningExperience() {
     sync()
     return () => observer.disconnect()
   }, [])
+
+  useEffect(() => {
+    if (reading || photoExpanded) setDockEntrance('restore')
+  }, [reading, photoExpanded])
 
   const [globeReady, setGlobeReady] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() =>
@@ -105,7 +112,10 @@ export function OpeningExperience() {
     const m05 = clamp01((gp - M04_END) / (1 - M04_END))
     const close = instant ? Number(m05 >= 0.22) : easeInOut(seg(m05, 0, 0.22))
     handoffRef.current.m05Progress = m05
-    channelRef.current?.applyProgress(m05)
+    // Start the existing eclipse behind the shrinking print field.
+    // Keep the original .55 reading hold and reduced-motion cut.
+    const channel = instant ? m05 : .22 + (m05 - .15) * (.33 / .4)
+    channelRef.current?.applyProgress(m05 >= .55 ? m05 : channel)
 
     scrollProgressRef.current = p
     handoffRef.current.scrollProgress = gp
@@ -253,7 +263,7 @@ export function OpeningExperience() {
     const nextChapter: ActiveChapter =
       close > 0.45
         ? '05 / OPEN CHANNEL'
-        : m04 >= 0.1
+        : m04 >= BEYOND_SCROLL_CONFIG.entryStart
           ? '04 / BEYOND THE TERMINAL'
           : archive >= 0.4
             ? '03 / THE ARCHIVE'
@@ -284,7 +294,7 @@ export function OpeningExperience() {
       globeParallaxRef.current.style.transform = ''
     }
 
-    const exit = instant ? Number(m04 >= 0.1) : smooth(seg(m04, 0, 0.15))
+    const exit = instant ? Number(m04 >= BEYOND_SCROLL_CONFIG.entryStart) : smooth(seg(m04, 0, BEYOND_SCROLL_CONFIG.entryEnd))
     recordsRef.current?.applyProgress(m03, smooth(seg(archive, 0, 0.54)), focus)
     archiveRef.current?.applyProgress(archive, exit, m04)
     beyondRef.current?.applyProgress(m04, close)
@@ -443,6 +453,7 @@ export function OpeningExperience() {
 
   useMasterTimeline(trackRef, handoffRef.current, globeReady, reducedMotion, applyScrollProgress)
   const handleSkip = useCallback(() => {
+    setDockEntrance('immediate')
     handoffRef.current.skipped = true
     introTlRef.current?.progress(1)
     requestAnimationFrame(() => exploreBtnRef.current?.focus({ preventScroll: true }))
@@ -467,6 +478,7 @@ export function OpeningExperience() {
     )
     if (reducedMotion || rendererMode === 'canvas-fallback' || !introTlRef.current) return
     globeRef.current?.setDriftEnabled(false)
+    setDockEntrance('form')
     handoffRef.current.skipped = false
     introTlRef.current.timeScale(1).restart(false, false)
   }, [reducedMotion, rendererMode])
@@ -528,8 +540,12 @@ export function OpeningExperience() {
         <WorkRecordsStage ref={recordsRef} reducedMotion={reducedMotion} />
         <ArchiveStage ref={archiveRef} reducedMotion={reducedMotion} />
 
-        {/* Milestone 04 — Beyond the Terminal, finite Liquid Drag */}
-        <BeyondTerminalStage ref={beyondRef} reducedMotion={reducedMotion} />
+        {/* Milestone 04 — Side Quests (infinite spatial photograph gallery) */}
+        <BeyondTerminalStage
+          ref={beyondRef}
+          reducedMotion={reducedMotion}
+          onExpandedChange={setPhotoExpanded}
+        />
 
         <OpenChannel
           ref={channelRef}
@@ -542,6 +558,7 @@ export function OpeningExperience() {
           replay={handleReplay}
           skip={handleSkip}
           active={isIntroActive}
+          blocked={photoExpanded}
         />
         <div
           className="hero-overlay"
@@ -581,9 +598,10 @@ export function OpeningExperience() {
           </div>
         </noscript>
       </section>
-      {!isIntroActive && !reading && (
+      {!isIntroActive && !reading && !photoExpanded && (
         <LiquidDock
           chapter={chapter}
+          entrance={dockEntrance}
           chapters={chapters}
           reduced={reducedMotion}
           jump={(vh) => handoffRef.current.jump((window.innerHeight * vh) / 100)}
@@ -607,11 +625,13 @@ function Hud({
   replay,
   skip,
   active,
+  blocked,
 }: {
   chapter: ActiveChapter
   replay: () => void
   skip: () => void
   active: boolean
+  blocked: boolean
 }) {
   const home = chapter === '00 / LOOK CLOSER'
   return (
@@ -621,7 +641,7 @@ function Hud({
           <span key={c} className={'vf-corner vf-corner-' + c} />
         ))}
       </div>
-      <header key={home ? 'home' : 'chapter'} className="top-rail">
+      <header key={home ? 'home' : 'chapter'} className="top-rail" inert={blocked}>
         {home ? <span className="wordmark">WAFIQ</span> : <span>{chapter}</span>}
         {active ? (
           <button className="skip-floating" onClick={skip}>
@@ -629,7 +649,7 @@ function Hud({
           </button>
         ) : (
           <div className="nav-controls">
-            {chapter !== '05 / OPEN CHANNEL' && (
+            {home && (
               <button className="ctrl-replay" onClick={replay}>
                 ↺ REPLAY
               </button>
