@@ -615,7 +615,7 @@ export function OpeningExperience() {
       <section
         ref={stageRef}
         className={`opening-stage opening-phase-${phase}`}
-        aria-label="Wafiq — An Unfinished Profile"
+        aria-label="Wafiq Nawaz — Software Engineering & Cybersecurity"
         data-opening-phase={phase}
         data-renderer-mode={rendererMode}
       >
@@ -740,7 +740,21 @@ export function OpeningExperience() {
         <noscript>
           <div className="noscript-earth">
             <img src="./data/earth-fallback.svg" alt="Dotted Earth globe centered on India (79°E, 22°N)" />
-            <p>WAFIQ — Cybersecurity student, Bengaluru, India. Full-stack Intern, NayakLabs.</p>
+            <p>
+              <strong>Wafiq Nawaz — Computer Science &amp; Cybersecurity.</strong> I study
+              cybersecurity, build software and explore how systems work. BTech CSE
+              (Cybersecurity), S-VYASA, Bengaluru. Full-stack intern at NayakLabs.
+            </p>
+            <p>
+              Featured project:{' '}
+              <a href="https://retailmind-six.vercel.app/">REMI / RetailMind live demo</a> ·{' '}
+              <a href="https://github.com/wafiqnawaz/retailmind">Source code on GitHub</a>
+            </p>
+            <p>
+              <a href="https://github.com/wafiqnawaz">GitHub</a> ·{' '}
+              <a href="https://www.linkedin.com/in/wafiqnawaz/">LinkedIn</a> ·{' '}
+              <a href="mailto:wafiqnawaz@outlook.com">wafiqnawaz@outlook.com</a>
+            </p>
           </div>
         </noscript>
       </section>

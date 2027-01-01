@@ -16,7 +16,7 @@ import '../../styles/mobile.css'
 
 const NAV_ITEMS = [
   { id: 'identity', index: '01', label: 'Identity' },
-  { id: 'background', index: '02', label: 'Background' },
+  { id: 'background', index: '02', label: 'About' },
   { id: 'work', index: '03', label: 'Work' },
   { id: 'archive', index: '04', label: 'Archive' },
   { id: 'interests', index: '05', label: 'Interests' },
@@ -47,7 +47,7 @@ export function MobilePortfolio() {
     <div className="mobile-edition" data-edition="mobile">
       <div className="mobile-shell">
         <header className="m-header">
-          <a href="#identity" className="m-wordmark" aria-label="Wafiq — top">
+          <a href="#identity" className="m-wordmark" aria-label="Wafiq Nawaz — top" onClick={() => setMenuOpen(false)}>
             <span className="m-wordmark-pip" aria-hidden="true" />
             <span>{SUBJECT.name}</span>
           </a>
@@ -94,14 +94,12 @@ export function MobilePortfolio() {
                   <span className="m-red-square" aria-hidden="true" />
                   <span>{SUBJECT.base.toUpperCase()}</span>
                 </div>
-                <h1 id="m-heading-name" className="m-name">
-                  {SITE_IDENTITY.name}
-                </h1>
-                <p className="m-role">
+                <h1 id="m-heading-name" className="m-name" aria-label="Wafiq Nawaz">
                   {HOME_COPY.headlineLine1}
                   <br />
                   {HOME_COPY.headlineLine2}
-                </p>
+                </h1>
+                <p className="m-role">{SITE_IDENTITY.subtitle}</p>
                 <p className="m-intro">{HOME_COPY.supporting}</p>
                 <p className="m-identity-line">{HOME_COPY.identity}</p>
               </div>
@@ -112,7 +110,7 @@ export function MobilePortfolio() {
                   width="616"
                   height="728"
                   style={{ width: '100%', height: 'auto', display: 'block' }}
-                  alt="Wafiq"
+                  alt="Wafiq Nawaz"
                 />
               </div>
             </div>
@@ -152,13 +150,8 @@ export function MobilePortfolio() {
               <span className="m-section-index">03</span>
             </div>
 
-            <p className="m-work-headline">
-              {entry.headlineLine1}
-              <br />
-              {entry.headlineLine2}
-            </p>
             <div className="m-work-list">
-              <details className="m-work-item">
+              <details className="m-work-item" open>
                 <summary className="m-work-summary">
                   <span className="m-work-index">01</span>
                   <span className="m-work-title-wrap">
@@ -184,8 +177,37 @@ export function MobilePortfolio() {
                     <figcaption>{PRIMARY_PROJECT.datasetNote}</figcaption>
                   </figure>
                   <p className="m-work-summary-text">{entry.overview}</p>
-                  <p className="m-work-tech-text">{entry.technical}</p>
-                  {entry.question && <p className="m-work-detail-text">{entry.question}</p>}
+                  <p className="m-work-tech-text">{PRIMARY_PROJECT.technical}</p>
+                  <dl className="m-case-list">
+                    <div>
+                      <dt>Problem</dt>
+                      <dd>{PRIMARY_PROJECT.caseStudy.problem}</dd>
+                    </div>
+                    <div>
+                      <dt>What’s in the public demo</dt>
+                      <dd>
+                        <ul>
+                          {PRIMARY_PROJECT.caseStudy.features.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Architecture</dt>
+                      <dd>{PRIMARY_PROJECT.caseStudy.architecture}</dd>
+                    </div>
+                    <div>
+                      <dt>Challenges &amp; limitations</dt>
+                      <dd>
+                        <ul>
+                          {PRIMARY_PROJECT.caseStudy.challenges.map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                  </dl>
                   <div className="m-work-links">
                     {entry.demoLink && (
                       <a
@@ -242,10 +264,17 @@ export function MobilePortfolio() {
                   <article key={file.id} className="m-file">
                     <h3>{file.title}</h3>
                     <p>{file.description}</p>
-                    {file.link && <a href={file.link.url} target="_blank" rel="noopener noreferrer">{file.link.label} ↗</a>}
-                    <a href={file.originalSrc} aria-label={'Open ' + (file.isSample ? 'sample ' : '') + file.title} target="_blank" rel="noopener noreferrer">
-                      {file.isSample ? 'Sample · ' : ''}{file.kind === 'pdf' ? 'Open PDF' : file.kind === 'note' ? 'View concept art' : 'Open original'} ↗
-                    </a>
+                    <div className="m-file-links">
+                      {file.link && <a href={file.link.url} target="_blank" rel="noopener noreferrer">{file.link.label} ↗</a>}
+                      {file.links?.map((item) => (
+                        <a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer">{item.label} ↗</a>
+                      ))}
+                      {file.originalSrc && (
+                        <a href={file.originalSrc} aria-label={'Open ' + (file.isSample ? 'sample ' : '') + file.title} target="_blank" rel="noopener noreferrer">
+                          {file.isSample ? 'Sample · ' : ''}{file.kind === 'pdf' ? 'Open PDF' : file.kind === 'note' ? 'View concept art' : 'View screenshot'} ↗
+                        </a>
+                      )}
+                    </div>
                   </article>
                 ))}
               </details>
@@ -268,7 +297,7 @@ export function MobilePortfolio() {
                 {SIDE_QUESTS_COPY.headlineLine2}
               </p>
               <p className="m-supporting">{SIDE_QUESTS_COPY.supporting}</p>
-              <span className="m-caption">{SIDE_QUESTS_COPY.placeholderFlag} · Tap a photograph to read</span>
+              <span className="m-caption">{SIDE_QUESTS_COPY.mobileInstruction}</span>
               <div className="m-sidequests">
                 {INTEREST_IMAGES.map((item) => (
                   <details className="m-sq-item" key={item.id}>
@@ -337,7 +366,7 @@ export function MobilePortfolio() {
 
         <footer className="m-footer">
           <span>
-            {SITE_IDENTITY.name} · {SITE_IDENTITY.subtitle}
+            {SITE_IDENTITY.fullName} · {SITE_IDENTITY.subtitle}
           </span>
           <span>{SUBJECT.base.toUpperCase()}</span>
         </footer>

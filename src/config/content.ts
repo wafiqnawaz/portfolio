@@ -22,29 +22,31 @@ export interface ContactEntry {
 
 export const SITE_IDENTITY = {
   name: 'WAFIQ',
-  subtitle: 'AN UNFINISHED PROFILE',
+  fullName: 'WAFIQ NAWAZ',
+  subtitle: 'COMPUTER SCIENCE & CYBERSECURITY',
 } as const
 
 export const HOME_COPY = {
-  headlineLine1: 'THE SITUATION',
-  headlineLine2: 'ESCALATED.',
-  supporting: 'It started with a computer. Now there’s a portfolio.',
-  identity: 'Cybersecurity student · Full-stack intern · Unsupervised curiosity.',
+  headlineLine1: 'WAFIQ',
+  headlineLine2: 'NAWAZ',
+  supporting: 'I study cybersecurity, build software and explore how systems work.',
+  identity:
+    'A portfolio of software engineering projects, cybersecurity studies and technical experiments.',
   ctaLabel: 'LOOK CLOSER',
-  ctaAriaLabel: 'Look closer — continue to About Wafiq',
+  ctaAriaLabel: 'Look closer — continue to About Wafiq Nawaz',
 } as const
 
 export const SUBJECT = {
   name: 'WAFIQ',
-  role: 'CYBERSECURITY STUDENT',
+  role: 'COMPUTER SCIENCE & CYBERSECURITY',
   leadLine1: 'APPARENTLY,',
   leadLine2: 'THIS IS ME.',
   intro:
-    'I have an unfortunate tendency to turn simple questions into unnecessarily complicated projects. Currently pursuing a degree in cybersecurity, supposedly with a plan.',
+    'I have an unfortunate tendency to turn simple questions into full-stack projects. Currently studying Computer Science & Cybersecurity, building software and testing how systems behave.',
   base: 'Bengaluru, India',
   regionCoords: '79°E / 22°N',
   desktopHint: 'For the full interactive experience, open on a laptop or desktop.',
-  portraitLabel: 'PORTRAIT PENDING',
+  portraitLabel: 'PORTRAIT',
   portraitSublabel: 'WAIST-UP, FRONT-FACING',
   nayaklabsNote: 'Contributing to frontend development across most of NayakLabs’ products.',
 } as const
@@ -62,29 +64,30 @@ export const FACTS: readonly FactEntry[] = [
   },
   {
     id: 'experience',
-    label: 'Currently',
+    label: 'Experience',
     value: 'Full-stack intern at NayakLabs, contributing to the frontend of most of its products.',
   },
 ] as const
 
 export const FEATURED_WORK = {
-  headlineLine1: 'IT WAS SUPPOSED',
-  headlineLine2: 'TO BE SIMPLE.',
+  headlineLine1: 'REMI /',
+  headlineLine2: 'RETAILMIND.',
   title: 'REMI / RETAILMIND',
-  type: 'PROJECT',
-  status: 'EXPERIMENT',
+  type: 'FULL-STACK',
+  status: 'LIVE DEMO',
   overview:
-    'ReMi started with a fairly reasonable question: can small retailers make sense of their own data? Naturally, machine learning got involved.',
-  technical: 'Demand forecasting, product clustering and a conversational AI advisor.',
-  question: 'Can sophisticated analytics feel simple enough for a small business?',
+    'Small retailers often have sales logs but no clear way to spot demand shifts, margin leaks, or slow stock. ReMi turns a store’s ledger into an interactive analytics terminal with zero signup required.',
+  technical:
+    'Sales overview, Holt-Winters demand forecasting, K-Means product segmentation & pricing simulator.',
+  question: 'Can statistical retail analytics stay readable for a small store?',
   link: {
-    label: 'INSPECT THE EVIDENCE',
-    ariaLabel: 'Inspect the evidence — REMI / RetailMind repository on GitHub',
+    label: 'SOURCE CODE',
+    ariaLabel: 'Source code — REMI / RetailMind repository on GitHub',
     url: 'https://github.com/wafiqnawaz/retailmind',
   },
   demoLink: {
-    label: 'VIEW LIVE DEMO',
-    ariaLabel: 'View live demo — REMI / RetailMind public no-signup demo',
+    label: 'LIVE DEMO',
+    ariaLabel: 'Live demo — REMI / RetailMind public no-signup demo',
     url: 'https://retailmind-six.vercel.app/',
   },
 } as const
@@ -93,11 +96,11 @@ export const CONTACT_COPY = {
   headlineLine1: 'FURTHER INVESTIGATION',
   headlineLine2: 'IS WELCOME.',
   supporting:
-    'For interesting projects, questionable ideas and reasonably professional conversations.',
+    'For interesting projects, engineering roles and reasonably professional conversations.',
   cardFrontLine1: 'Building for the web.',
   cardFrontLine2: 'Studying cybersecurity.',
-  cardBackStatus: 'CASE STATUS: UNRESOLVED.',
-  cardBackNote: 'Lore accurate. Canonically unnecessary.',
+  cardBackStatus: 'OPEN TO COLLABORATION.',
+  cardBackNote: 'BTech CSE (Cybersecurity) · Bengaluru, India',
 } as const
 
 export const CONTACTS: readonly ContactEntry[] = [

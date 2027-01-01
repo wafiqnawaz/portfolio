@@ -3,23 +3,14 @@ import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { ARCHIVE_COPY, collections, sampleMode, type ArchiveRecord } from '../../config/archive'
 import { smooth } from '../globe/signal'
-import { seg } from '../opening/motion'
+import { easeOut, seg } from '../opening/motion'
 import { Folder } from './Folder'
 import '../../styles/archive.css'
 
 gsap.registerPlugin(Flip)
 
-export interface ShelfColumn {
-  left: number
-  width: number
-  top: number
-  height: number
-  lift: number
-  drift: number
-}
-
 export interface ArchiveHandle {
-  applyProgress: (wa: number, ai: number, reduced: boolean) => ShelfColumn[]
+  applyProgress: (wa: number, ai: number, reduced: boolean) => void
   getFirstTabAnchor: () => { x: number; y: number } | null
 }
 
@@ -32,6 +23,19 @@ const pageSize = 3
 
 function Preview({ file }: { file: ArchiveRecord }) {
   const [failed, setFailed] = useState(false)
+  if (!file.previewSrc) {
+    return (
+      <span className="note-card" role="img" aria-label={file.altText}>
+        <span className="note-card-eyebrow">{file.noteEyebrow ?? 'PROFILE NOTE'}</span>
+        <strong className="note-card-heading">
+          {(file.noteHeading ?? file.title).split('\n').map((line, i) => (
+            <span key={i}>{line}</span>
+          ))}
+        </strong>
+        {file.noteMeta && <span className="note-card-meta">{file.noteMeta}</span>}
+      </span>
+    )
+  }
   return failed ? <span className="unavailable">Preview unavailable</span> :
     <img draggable={false} src={file.previewSrc} alt={file.altText} onError={() => setFailed(true)} />
 }
@@ -77,7 +81,7 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
       if (!rail || !files[index]) return
       const focus = view.mode === 'collection' ? '.reader-back'
         : index === 0 || (index > view.index && index < files.length - 1) ? '.turn-page button:last-child'
-        : '.turn-page button:first-child'
+          : '.turn-page button:first-child'
       change({ mode: 'reader', group: view.group, page: Math.floor(index / pageSize), index }, focus)
     }
     const back = useCallback(() => {
@@ -93,7 +97,7 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
         const el = root.current!
         const wa = reduced ? Number(waRaw >= 0.5) : waRaw
         const ai = reduced ? Number(aiRaw >= 0.5) : aiRaw
-        const visible = wa > 0 && ai < 1
+        const visible = wa > 0.25 && ai < 0.96
         const interactive = wa >= 0.92 && ai <= 0.01
         if (active.current !== interactive) {
           active.current = interactive
@@ -111,49 +115,50 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
         }
         el.style.display = visible ? 'block' : 'none'
         el.style.visibility = visible ? 'visible' : 'hidden'
-        if (!visible) return []
+        if (!visible) return
 
-        // The light originates below the specimen. Take over only once it fills the stage.
-        el.style.backgroundColor = wa >= 0.70 ? 'var(--snow-white)' : 'transparent'
-        el.style.setProperty('--heading', String(smooth(seg(wa, 0.59, 0.88)) * (1 - smooth(seg(ai, 0, 0.32)))))
-        el.style.setProperty('--leaving', String(smooth(seg(ai, 0.26, 0.60))))
-        el.style.setProperty('--tab-mark', String(smooth(seg(wa, 0.72, 0.80))))
+        // Phase 2/3 of Work -> Archive: lift cleanly to Snow White after the frosted product plane settles.
+        const fieldIn = smooth(seg(wa, 0.42, 0.68))
+        el.style.backgroundColor = `rgba(238, 244, 248, ${fieldIn.toFixed(3)})`
+        el.style.clipPath = 'none'
 
-        const row = el.querySelector<HTMLElement>('.case-row')!
-        const rowW = row.clientWidth
+        const headIn = easeOut(seg(wa, 0.58, 0.90))
+        const exitFade = ai > 0 ? smooth(seg(ai, 0.10, 0.58)) : 0
+        const exitScale = ai > 0 && !reduced ? 1 + smooth(seg(ai, 0, 0.66)) * 0.06 : 1
+        el.style.setProperty('--heading', String(headIn))
+        el.style.setProperty('--leaving', String(exitFade))
+        el.style.setProperty('--exit-scale', exitScale.toFixed(4))
+
+        const row = el.querySelector<HTMLElement>('.case-row')
+        const rowW = row?.clientWidth || window.innerWidth * 0.9
         const count = collections.length
-        const columns: ShelfColumn[] = []
         el.querySelectorAll<HTMLElement>('.case').forEach((btn, i) => {
           const start = 0.50 + 0.04 * i
-          const sep = smooth(seg(wa, start, start + 0.30))
+          const sep = reduced ? 1 : easeOut(seg(wa, start, start + 0.30))
           const centerOffset = ((count - 1) / 2 - i) * (rowW / count) * 0.24
-          const lift = smooth(seg(ai, 0.18 + i * 0.06, 0.74 + i * 0.06))
-          const drift = (i - (count - 1) / 2) * rowW * 0.045 * lift
-          if (ai > 0 && ai < 0.92) {
-            columns.push({
-              left: row.offsetLeft + btn.offsetLeft, width: btn.offsetWidth,
-              top: row.offsetTop, height: row.offsetHeight, lift, drift,
-            })
-          }
-          btn.style.setProperty('--place', String(smooth(seg(wa, start, start + 0.12)) * (1 - smooth(seg(lift, 0.05, 0.53)))))
-          const edge = smooth(seg(wa, start, start + 0.18))
-          btn.style.maskImage = edge < 1
-            ? `linear-gradient(105deg, black ${edge * 135 - 35}%, transparent ${edge * 135}%)` : ''
-          btn.style.setProperty('--sep-x', `${centerOffset * (1 - sep) + drift}px`)
-          btn.style.setProperty('--sep-y', `${-lift * el.clientHeight}px`)
-          btn.style.setProperty('--sep-s', String(0.76 + 0.24 * sep))
+          btn.style.setProperty('--place', String(sep))
+          btn.style.setProperty('--sep-x', `${(centerOffset * (1 - sep)).toFixed(2)}px`)
+          btn.style.setProperty('--sep-s', (0.94 + 0.06 * sep).toFixed(4))
         })
-        return columns
       },
       getFirstTabAnchor() {
-        const tab = root.current?.querySelector<HTMLElement>('.case[data-group="experience"] .case-tab')
+        const el = root.current
+        if (!el) return null
+        const tab = el.querySelector<HTMLElement>('.case[data-group="experience"] .case-tab')
         if (!tab) return null
+        const prevDisplay = el.style.display
+        const prevVis = el.style.visibility
+        if (prevDisplay === 'none') {
+          el.style.display = 'block'
+          el.style.visibility = 'hidden'
+        }
         const r = tab.getBoundingClientRect()
+        if (prevDisplay === 'none') {
+          el.style.display = prevDisplay
+          el.style.visibility = prevVis
+        }
         if (!r.width || !r.height) return null
-        // Centre of the inline .5em square before the two mono digits, including the .42em gap.
-        const css = getComputedStyle(tab)
-        const em = parseFloat(css.fontSize) * r.width / tab.offsetWidth
-        return { x: r.left + r.width / 2 - 0.51 * em, y: r.top + 0.87 * em }
+        return { x: r.left + r.width * 0.28, y: r.top + r.height * 0.5 }
       },
     }), [settle])
 
@@ -189,8 +194,10 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
           timeline.fromTo(leaves, {
             x: (_, node) => el.clientWidth * .64 - node.offsetLeft - node.offsetWidth / 2,
             y: 24, scale: 0.64, opacity: 0, rotation: 0,
-          }, { x: 0, y: 0, scale: 1, opacity: 1, rotation: 0, duration: 0.43, stagger: 0.075,
-            ease: 'power3.out', clearProps: 'transform,opacity' }, opening ? 0.51 : 0)
+          }, {
+            x: 0, y: 0, scale: 1, opacity: 1, rotation: 0, duration: 0.43, stagger: 0.075,
+            ease: 'power3.out', clearProps: 'transform,opacity'
+          }, opening ? 0.51 : 0)
         }
       }
       if (view.mode === 'reader' && before.mode === 'collection') {
@@ -276,14 +283,25 @@ export const ArchiveStage = forwardRef<ArchiveHandle, { reducedMotion: boolean }
               {selected && view.mode === 'reader' &&
                 <article className="record-reader" aria-live="polite">
                   <button className="reader-back" onClick={back}>← Back to {group.name}</button>
-                  <p className="file-type">{selected.isSample ? 'Sample • Demonstration only' : selected.kind === 'note' ? 'Profile note · Concept art' : selected.kind}</p>
+                  <p className="file-type">
+                    {selected.isSample
+                      ? 'Sample • Demonstration only'
+                      : selected.typeLabel ?? (selected.kind === 'note' ? 'Profile note' : selected.kind)}
+                  </p>
                   <h2>{selected.title}</h2>
                   <p>{selected.description}</p>
                   <div className="originals">
                     {selected.link && <a href={selected.link.url} target="_blank" rel="noopener noreferrer">{selected.link.label} ↗</a>}
-                    <a href={selected.originalSrc} target="_blank" rel="noopener noreferrer">
-                      {selected.kind === 'pdf' ? 'Open PDF' : 'View original'} ↗
-                    </a>
+                    {selected.links?.map((item) => (
+                      <a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer">
+                        {item.label} ↗
+                      </a>
+                    ))}
+                    {selected.originalSrc && (
+                      <a href={selected.originalSrc} target="_blank" rel="noopener noreferrer">
+                        {selected.kind === 'pdf' ? 'Open PDF' : 'View original'} ↗
+                      </a>
+                    )}
                   </div>
                   <div className="turn-page">
                     <button disabled={!view.index} onClick={() => read(view.index - 1)}>← Previous</button>

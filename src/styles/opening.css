@@ -286,7 +286,7 @@ html {
 
 .subject-facts div {
   display: grid;
-  grid-template-columns: 9.5ch 1fr;
+  grid-template-columns: 11ch 1fr;
   gap: 1.2vw;
   align-items: baseline;
 }
@@ -530,14 +530,15 @@ html {
 }
 .hero-copy .hero-lead {
   margin-top: 3vh;
-  max-width: 38ch;
-  font: 400 clamp(18px, 1.52vw, 25px)/1.36 var(--font-sans);
+  max-width: 34ch;
+  font: 400 clamp(18px, 1.48vw, 24px)/1.36 var(--font-sans);
   text-shadow: 0 1px 14px rgba(2, 3, 4, 0.85);
 }
 .hero-copy .hero-identity {
-  margin-top: 1.4vh;
-  font: 500 clamp(14px, 0.98vw, 15px)/1.4 var(--font-mono);
-  letter-spacing: 0.03em;
+  margin-top: 1.5vh;
+  max-width: 44ch;
+  font: 500 clamp(14px, 0.98vw, 15px)/1.44 var(--font-mono);
+  letter-spacing: 0.02em;
   color: var(--ink-secondary);
   text-shadow: 0 1px 12px rgba(2, 3, 4, 0.9);
 }

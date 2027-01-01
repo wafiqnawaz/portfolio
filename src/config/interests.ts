@@ -37,7 +37,8 @@ export const SIDE_QUESTS_COPY = {
   headlineLine2: 'SIDE QUESTS.',
   supporting: 'None of these were on the syllabus. All of them somehow became a priority.',
   instruction: 'Move to explore · Click to look closer.',
-  placeholderFlag: 'Placeholder photo · Replace before publish',
+  placeholderFlag: 'Placeholder photo',
+  mobileInstruction: 'Placeholder photos · Tap for details',
   closeLabel: 'Close photograph',
 } as const
 
@@ -48,7 +49,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Narrow cobblestone street framed by brick and glass city buildings leading toward a pale blue sky',
     title: 'Placeholder 01 · Street Line',
     description:
-      'Temporary licensed photograph holding a slot for Wafiq’s own photography and reflection. Replace this image and note in src/config/interests.ts.',
+      'The buildings almost meet at the end of the street. A thin strip of sky keeps them apart.',
     width: 810,
     height: 1080,
     objectPosition: '50% 50%',
@@ -60,7 +61,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Flat lay of headphones, sunglasses, wristwatch, wallet, notebook, pen, and pocket tools on dark slate',
     title: 'Placeholder 02 · Objects Laid Flat',
     description:
-      'Temporary licensed photograph reserving space for a personal frame about everyday tools and craft. Swap both asset and writing before publishing.',
+      'Even the headphones have a place in the grid. The cable has other plans.',
     width: 1280,
     height: 842,
     objectPosition: '50% 50%',
@@ -72,7 +73,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Aged wooden double doorway set inside worn limestone masonry and shuttered upper windows',
     title: 'Placeholder 03 · Stone Threshold',
     description:
-      'Temporary licensed photograph standing in for a future personal frame and note. Kept here solely to review pacing, aspect ratio, and story layout.',
+      'The door and shutters line up neatly. The stone around them has weathered at its own pace.',
     width: 720,
     height: 1080,
     objectPosition: '50% 42%',
@@ -84,7 +85,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Close-up of a turntable needle hovering above the outer groove of a vinyl record in soft light',
     title: 'Placeholder 04 · First Groove',
     description:
-      'Temporary licensed photograph holding a slot for sound, film, or late-night listening notes once Wafiq supplies his own photograph.',
+      'The whole record slips out of focus except for the tiny point where the music starts.',
     width: 1280,
     height: 853,
     objectPosition: '50% 50%',
@@ -96,7 +97,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Monochrome photograph of a narrow dirt path winding along a dark mountain slope toward distant snow peaks',
     title: 'Placeholder 05 · Quiet Switchback',
     description:
-      'Temporary licensed monochrome photograph testing high-contrast tonal balance against the light gallery ground. Not Wafiq’s own photograph.',
+      'The pale trail disappears behind the ridge. A little farther up, it comes back into view.',
     width: 717,
     height: 1080,
     objectPosition: '50% 52%',
@@ -108,7 +109,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Sunlit rolling golden hills stretching under a clear deep blue sky across a wide arid landscape',
     title: 'Placeholder 06 · Open Horizon',
     description:
-      'Temporary licensed landscape photograph holding a wide-aspect slot in the spatial wall. Replace the source and caption directly in src/config/interests.ts.',
+      'From a distance the hills look smooth. Follow the shadows and the ground folds again and again.',
     width: 1280,
     height: 960,
     objectPosition: '50% 55%',
@@ -120,7 +121,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Symmetric interior view looking down a tall arched concrete hall illuminated with warm amber light',
     title: 'Placeholder 07 · Ribbed Light',
     description:
-      'Temporary licensed architectural photograph standing in for a personal observation. Used here to evaluate portrait framing inside the expanded reader.',
+      'The arches get smaller toward the windows. The people at the bottom give away the height of the room.',
     width: 820,
     height: 1080,
     objectPosition: '50% 45%',
@@ -132,7 +133,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Seabird perched with outstretched wings on mooring lines beside a weathered boat hull over calm sunlit water',
     title: 'Placeholder 08 · Still Mooring',
     description:
-      'Temporary licensed photograph occupying a calm coastal slot while personal imagery is curated. Not represented as Wafiq’s own photograph or trip.',
+      'For a moment, the wings and the mooring line make one long horizontal.',
     width: 1280,
     height: 853,
     objectPosition: '50% 52%',
@@ -144,7 +145,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Vintage muted-green automobile covered with snow parked beside a worn plaster facade and dark windows',
     title: 'Placeholder 09 · Weathered Metal',
     description:
-      'Temporary licensed photograph standing in for a personal photograph about machines, texture, or design details. Replace before release.',
+      'The snow traces the curve of the bonnet. The chrome below it catches the same light.',
     width: 741,
     height: 1080,
     objectPosition: '50% 58%',
@@ -156,7 +157,7 @@ export const INTEREST_IMAGES: readonly InterestImage[] = [
     alt: 'Steep snow-dusted mountain ridges framing a rugged high-altitude valley beneath drifting clouds',
     title: 'Placeholder 10 · High Pass',
     description:
-      'Temporary licensed photograph completing the ten-frame balanced placeholder set (five portraits, five landscapes). Swap directly from src/config/interests.ts.',
+      'The valley narrows to a dark crease between two walls of snow and rock.',
     width: 1024,
     height: 683,
     objectPosition: '50% 48%',

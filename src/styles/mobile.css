@@ -1,6 +1,6 @@
 /* --------------------------------------------------------------------------
-   WAFIQ — AN UNFINISHED PROFILE
-   Milestone 02.1: Intentionally Minimal Mobile / Tablet Edition
+   WAFIQ NAWAZ — SOFTWARE ENGINEERING & CYBERSECURITY
+   Intentionally Minimal Mobile / Tablet Edition
    Background: #EEF4F8 | Text: #020304 | Accent: #E53935
    8px spacing rhythm, max-width 640px (960px 2-col on tablet landscape)
    -------------------------------------------------------------------------- */
@@ -102,7 +102,7 @@
   letter-spacing: 0.08em;
 }
 
-.m-nav-link:last-child {
+.m-nav-list li:last-child .m-nav-link {
   border-bottom: 0;
 }
 
@@ -524,8 +524,9 @@
   background: currentColor;
 }
 .m-name {
-  font-size: min(37vw, 200px);
-  letter-spacing: -0.04em;
+  font-size: min(29vw, 136px);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
 }
 .m-portrait-wrap {
   margin: 20px auto 0;
@@ -608,7 +609,12 @@
   overflow-wrap: anywhere;
 }
 .mobile-edition :focus-visible {
-  outline-color: currentColor;
+  outline-color: var(--polar-night);
+}
+@media (max-width: 480px) {
+  .m-work-body {
+    padding-left: 0;
+  }
 }
 @media (max-width: 760px) and (orientation: portrait) {
   .m-identity-grid,
@@ -621,12 +627,13 @@
   }
   .m-portrait-wrap {
     order: 1;
-    width: 92%;
-    margin-top: 6px;
+    width: 68%;
+    max-width: 260px;
+    margin-top: 4px;
   }
   .m-role {
     order: 2;
-    margin-top: 24px;
+    margin-top: 16px;
   }
   .m-intro {
     order: 3;
@@ -637,7 +644,7 @@
 }
 @media (min-width: 768px) and (orientation: landscape), (min-width: 900px) {
   .m-name {
-    font-size: clamp(100px, 17vw, 170px);
+    font-size: clamp(92px, 13vw, 132px);
   }
 }
 @media (max-width: 370px) {
@@ -677,6 +684,34 @@
   margin: 0 0 8px;
   font: 500 14px/1.45 var(--font-mono);
   color: #020304;
+}
+.m-case-list {
+  margin: 14px 0 0;
+  display: grid;
+  gap: 14px;
+}
+.m-case-list dt {
+  margin: 0 0 4px;
+  font: 500 14px/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(2, 3, 4, 0.72);
+}
+.m-case-list dd {
+  margin: 0;
+  font: 400 16px/1.5 var(--font-sans);
+  color: rgba(2, 3, 4, 0.86);
+}
+.m-case-list ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.m-file-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
 }
 .m-sample {
   font: 500 14px var(--font-mono);

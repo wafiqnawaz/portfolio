@@ -65,12 +65,17 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
   const [activeIndex, setActiveIndex] = useState(0)
   const [prevView, setPrevView] = useState<{ view: ProjectViewSpec; dir: number } | null>(null)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [caseStudyOpen, setCaseStudyOpen] = useState(false)
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({})
 
   const interactiveRef = useRef(false)
   const loadRef = useRef(false)
   const lightboxOpenRef = useRef(false)
-  const restoreFocusRef = useRef(false)
+  const caseStudyOpenRef = useRef(false)
+  const restoreFocusRef = useRef<HTMLButtonElement | null>(null)
+  const caseStudyTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const caseStudyCloseRef = useRef<HTMLButtonElement | null>(null)
+  const caseStudyDialogRef = useRef<HTMLDivElement>(null)
   const viewTlRef = useRef<gsap.core.Timeline | null>(null)
   const quickRefs = useRef<{
     tx?: gsap.QuickToFunc
@@ -85,6 +90,17 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
     lightboxOpenRef.current = lightboxOpen
   }, [lightboxOpen])
 
+  useLayoutEffect(() => {
+    caseStudyOpenRef.current = caseStudyOpen
+  }, [caseStudyOpen])
+
+  const closeCaseStudy = useCallback(() => {
+    if (!caseStudyOpenRef.current) return
+    caseStudyOpenRef.current = false
+    setCaseStudyOpen(false)
+    onLightboxChange?.(false)
+  }, [onLightboxChange])
+
   const resetTilt = useCallback((immediate = false) => {
     const q = quickRefs.current
     q.tx?.(0)
@@ -96,12 +112,20 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
     }
   }, [])
 
+  const openCaseStudy = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!interactiveRef.current || caseStudyOpenRef.current || lightboxOpenRef.current) return
+    caseStudyTriggerRef.current = event.currentTarget
+    resetTilt(true)
+    caseStudyOpenRef.current = true
+    setCaseStudyOpen(true)
+    onLightboxChange?.(true)
+  }, [onLightboxChange, resetTilt])
+
   const finishLightbox = useCallback(() => {
     if (!lightboxOpenRef.current) return
     lightboxOpenRef.current = false
     setLightboxOpen(false)
     onLightboxChange?.(false)
-    restoreFocusRef.current = true
   }, [onLightboxChange])
 
   const closeLightbox = useCallback(() => {
@@ -133,25 +157,64 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
     }
   }, [lightboxOpen, reducedMotion, finishLightbox])
 
-  const openLightbox = useCallback(() => {
+  const openLightbox = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     if (!interactiveRef.current || lightboxOpenRef.current) return
+    restoreFocusRef.current = event.currentTarget
     resetTilt(true)
     lightboxOpenRef.current = true
     setLightboxOpen(true)
     onLightboxChange?.(true)
   }, [onLightboxChange, resetTilt])
 
-  // Restore focus to the specimen trigger AFTER React drops inert / unmounts dialog.
+  // Return to the control that opened the viewer after React removes inert.
   useEffect(() => {
     if (lightboxOpen) {
       closeBtnRef.current?.focus({ preventScroll: true })
       return
     }
     if (restoreFocusRef.current) {
-      restoreFocusRef.current = false
-      if (interactiveRef.current) specimenBtnRef.current?.focus({ preventScroll: true })
+      if (interactiveRef.current) restoreFocusRef.current.focus({ preventScroll: true })
+      restoreFocusRef.current = null
     }
   }, [lightboxOpen])
+
+  useEffect(() => {
+    if (caseStudyOpen) {
+      caseStudyCloseRef.current?.focus({ preventScroll: true })
+      return
+    }
+    if (caseStudyTriggerRef.current) {
+      if (interactiveRef.current) caseStudyTriggerRef.current.focus({ preventScroll: true })
+      caseStudyTriggerRef.current = null
+    }
+  }, [caseStudyOpen])
+
+  useEffect(() => {
+    if (!caseStudyOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        closeCaseStudy()
+      } else if (e.key === 'Tab' && caseStudyDialogRef.current) {
+        const focusables = caseStudyDialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        )
+        if (!focusables.length) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [caseStudyOpen, closeCaseStudy])
 
   // Keyboard trap + Escape dismissal inside lightbox.
   useEffect(() => {
@@ -261,7 +324,7 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
     if (target >= 0) {
       e.preventDefault()
       selectView(target)
-      tabRefs.current[target]?.focus()
+      tabRefs.current[target]?.focus({ preventScroll: true })
     }
   }
 
@@ -305,6 +368,7 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
           if (!canInteract) {
             resetTilt(true)
             if (lightboxOpenRef.current) closeLightbox()
+            if (caseStudyOpenRef.current) closeCaseStudy()
           }
         }
 
@@ -383,23 +447,25 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
       isLightboxOpen: () => lightboxOpenRef.current,
       closeLightbox,
     }),
-    [closeLightbox, reducedMotion, resetTilt],
+    [closeCaseStudy, closeLightbox, reducedMotion, resetTilt],
   )
+
+  const anyModalOpen = lightboxOpen || caseStudyOpen
 
   return (
     <section
       className="records"
       data-records-stage
-      data-lightbox={lightboxOpen ? 'open' : 'closed'}
+      data-lightbox={lightboxOpen ? 'open' : caseStudyOpen ? 'case-study' : 'closed'}
       ref={stage}
       aria-label="Work records"
       inert={!enabled}
       aria-hidden={!enabled}
     >
       {/* Left editorial column — strictly outside pointer transform tree */}
-      <article className="work-copy remi" inert={lightboxOpen}>
+      <article className="work-copy remi" inert={anyModalOpen}>
         <div className="work-eyebrow">
-          {project.title} · {project.status}
+          {project.type} · {project.status}
         </div>
         <h2>
           {project.headlineLine1}
@@ -431,13 +497,21 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
           >
             {project.repoLink.label} ↗
           </a>
+          <button
+            type="button"
+            className="work-cta-secondary"
+            onClick={openCaseStudy}
+            aria-label={`Read full case study for ${project.title}`}
+          >
+            CASE STUDY
+          </button>
         </div>
       </article>
 
       {/* Right dominant physical product specimen (55.8–57% width across desktop viewports) */}
-      <div className="remi-specimen-slot" ref={slotRef} inert={lightboxOpen}>
-        <div className="remi-tab-rail" role="tablist" aria-label="ReMi product views">
-          <div className="remi-tabs">
+      <div className="remi-specimen-slot" ref={slotRef} inert={anyModalOpen}>
+        <div className="remi-tab-rail">
+          <div className="remi-tabs" role="tablist" aria-label="ReMi product views">
             <span className="remi-indicator" aria-hidden="true" ref={indicatorRef} />
             {project.views.map((view, idx) => {
               const selected = idx === activeIndex
@@ -451,7 +525,7 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
                   role="tab"
                   id={`remi-tab-${view.id}`}
                   aria-selected={selected}
-                  aria-controls={`remi-panel-${view.id}`}
+                  aria-controls="remi-panel"
                   tabIndex={selected ? 0 : -1}
                   className="remi-tab"
                   onClick={() => selectView(idx)}
@@ -468,6 +542,10 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
 
         <div
           className="remi-specimen-frame"
+          role="tabpanel"
+          id="remi-panel"
+          aria-labelledby={`remi-tab-${activeView.id}`}
+          aria-describedby="remi-caption"
           onPointerMove={handleSpecimenPointerMove}
           onPointerLeave={handleSpecimenPointerLeave}
         >
@@ -523,13 +601,8 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
           </div>
         </div>
 
-        <div
-          className="remi-caption-rail"
-          role="tabpanel"
-          id={`remi-panel-${activeView.id}`}
-          aria-labelledby={`remi-tab-${activeView.id}`}
-        >
-          <p>{activeView.shortCaption}</p>
+        <div className="remi-caption-rail">
+          <p id="remi-caption" aria-live="polite" aria-atomic="true">{activeView.shortCaption}</p>
           <button
             type="button"
             className="remi-inspect-btn"
@@ -590,6 +663,94 @@ export const WorkRecordsStage = forwardRef<WorkRecordsHandle, Props>(function Wo
             <p id="remi-lightbox-desc" className="remi-lightbox-desc">
               {activeView.shortCaption} {project.datasetNote}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Accessible factual case study sheet (verified published demo only) */}
+      {caseStudyOpen && (
+        <div
+          ref={caseStudyDialogRef}
+          className="remi-lightbox remi-case-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remi-case-title"
+        >
+          <div className="remi-lightbox-backdrop" aria-hidden="true" onClick={closeCaseStudy} />
+          <div className="remi-case-sheet" data-lenis-prevent>
+            <div className="remi-lightbox-bar">
+              <div>
+                <span className="remi-lightbox-badge">CASE STUDY · PUBLISHED DEMO</span>
+                <h3 id="remi-case-title">{project.title}</h3>
+              </div>
+              <button
+                ref={caseStudyCloseRef}
+                type="button"
+                className="remi-lightbox-close"
+                onClick={closeCaseStudy}
+                aria-label="Close REMI case study"
+              >
+                <span aria-hidden="true">×</span>
+                <span>Close</span>
+              </button>
+            </div>
+
+            <div className="remi-case-grid">
+              <div className="remi-case-block">
+                <h4>Problem</h4>
+                <p>{project.caseStudy.problem}</p>
+              </div>
+              <div className="remi-case-block">
+                <h4>Architecture</h4>
+                <p>{project.caseStudy.architecture}</p>
+              </div>
+              <div className="remi-case-block">
+                <h4>Capabilities in the public demo</h4>
+                <ul>
+                  {project.caseStudy.features.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="remi-case-block">
+                <h4>Engineering challenges &amp; limitations</h4>
+                <ul>
+                  {project.caseStudy.challenges.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="remi-case-block">
+              <h4>Verified tech stack</h4>
+              <p className="remi-case-stack">{project.caseStudy.stack.join(' · ')}</p>
+            </div>
+
+            <p className="remi-case-disclosure">{project.caseStudy.demoDisclosure}</p>
+
+            <div className="work-ctas remi-case-links">
+              {project.demoLink && (
+                <a
+                  className="work-cta-primary"
+                  href={project.demoLink.url}
+                  aria-label={project.demoLink.ariaLabel}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {project.demoLink.label} ↗
+                </a>
+              )}
+              <a
+                className="work-cta-secondary"
+                href={project.repoLink.url}
+                aria-label={project.repoLink.ariaLabel}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {project.repoLink.label} ↗
+              </a>
+            </div>
           </div>
         </div>
       )}

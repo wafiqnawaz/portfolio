@@ -34,14 +34,15 @@ export function App() {
   return (
     <Suspense
       fallback={
-        <div
-          style={{
-            minHeight: '100dvh',
-            background: '#020304',
-            color: '#EEF4F8',
-          }}
-          aria-busy="true"
-        >
+      <div
+        style={{
+          minHeight: '100dvh',
+          background: '#020304',
+          color: '#EEF4F8',
+        }}
+        aria-busy="true"
+        aria-label="Loading Wafiq Nawaz portfolio"
+      >
           <span
             style={{
               position: 'absolute',

@@ -11,7 +11,8 @@
   visibility: hidden;
   z-index: 9;
 }
-.records[data-lightbox='open'] {
+.records[data-lightbox='open'],
+.records[data-lightbox='case-study'] {
   z-index: 42;
 }
 
@@ -99,6 +100,9 @@
   transform: translateY(-1px);
   opacity: 0.92;
 }
+.opening-stage .work-cta-primary:focus-visible {
+  outline-color: var(--snow-white);
+}
 .work-cta-secondary {
   color: var(--snow-white);
   text-decoration: underline;
@@ -153,6 +157,7 @@
   font: 500 14px/1 var(--font-mono);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.2s ease, border-color 0.2s ease;
 }
@@ -171,6 +176,7 @@
   transition: transform 280ms cubic-bezier(.22,.68,.21,1), width 280ms ease;
 }
 .remi-tab-dot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -365,7 +371,7 @@
   z-index: 100;
   display: grid;
   place-items: center;
-  padding: clamp(20px, 4vw, 44px);
+  padding: 2dvh 4vw;
 }
 .remi-lightbox-backdrop {
   position: absolute;
@@ -460,6 +466,66 @@
   color: var(--ink-secondary);
 }
 
+/* Factual case study dialog */
+.remi-case-sheet {
+  position: relative;
+  z-index: 2;
+  width: min(92vw, 1040px);
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: clamp(20px, 2.4vw, 30px) clamp(22px, 2.8vw, 34px);
+  background: var(--polar-night);
+  border: 1px solid rgba(238, 244, 248, 0.24);
+  color: var(--snow-white);
+}
+.remi-case-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+.remi-case-block h4 {
+  margin: 0 0 6px;
+  font: 500 14px/1.2 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--snow-white);
+}
+.remi-case-block p,
+.remi-case-block li {
+  margin: 0;
+  font: 400 14px/1.44 var(--font-sans);
+  color: var(--ink-secondary);
+}
+.remi-case-block ul {
+  margin: 0;
+  padding-left: 17px;
+  display: grid;
+  gap: 5px;
+}
+.remi-case-stack {
+  font: 500 14px/1.45 var(--font-mono) !important;
+  color: var(--snow-white) !important;
+}
+.remi-case-disclosure {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(238, 244, 248, 0.16);
+  font: 400 14px/1.4 var(--font-mono);
+  color: var(--ink-secondary);
+}
+.remi-case-links {
+  margin-top: 0;
+}
+@media (max-width: 820px) {
+  .remi-case-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-height: 750px) {
   .work-copy h2 {
     font-size: min(5vw, 9.6vh);
@@ -479,6 +545,36 @@
   }
   .remi-evidence-badge {
     font-size: 14px;
+  }
+}
+
+/* Keep every view on one line, including the disclosure below the dock. */
+@media (max-width: 1080px), (max-height: 610px) {
+  .remi-tab-rail {
+    gap: 10px;
+  }
+  .remi-tab {
+    gap: 5px;
+    padding-inline: 4px;
+    letter-spacing: 0;
+  }
+  .remi-evidence-badge {
+    letter-spacing: 0;
+  }
+}
+
+@media (max-height: 580px) {
+  .remi-tab-rail {
+    bottom: calc(100% + 5px);
+  }
+  .remi-evidence-badge {
+    padding-bottom: 7px;
+  }
+  .remi-lightbox-content {
+    gap: 10px;
+  }
+  .work-ctas {
+    row-gap: 0;
   }
 }
 
